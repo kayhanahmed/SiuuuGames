@@ -1,0 +1,9 @@
+export const ROOM_CODE_LENGTH = 6;
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const DEFAULT_GAME_ID = 'twenty-nine';
+export const RECONNECT_GRACE_MS = 120_000;
+export const MIN_NICKNAME_LENGTH = 1;
+export const MAX_NICKNAME_LENGTH = 20;
+export const MAX_CHAT_LENGTH = 300;
+export const MAX_CHAT_HISTORY = 100;
+export const SEAT_COUNT = 4;
