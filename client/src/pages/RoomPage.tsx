@@ -6,6 +6,8 @@ import {
   type PlaceholderGameView,
   type RoomState,
   type SeatIndex,
+  type TwentyNineAction,
+  type TwentyNinePlayerView,
 } from '@siuuugames/shared';
 import {
   ArrowLeft,
@@ -25,6 +27,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChatPanel } from '../components/ChatPanel';
 import { GameStartedPlaceholder } from '../components/GameStartedPlaceholder';
 import { SeatGrid } from '../components/SeatGrid';
+import { TwentyNineTable } from '../games/twenty-nine/TwentyNineTable';
 import {
   getOrCreatePlayerToken,
   getSavedNickname,
@@ -64,7 +67,7 @@ export function RoomPage() {
     }
     return [];
   });
-  const [gameView, setGameView] = useState<PlaceholderGameView | null>(null);
+  const [gameView, setGameView] = useState<GameViewPayload | null>(null);
   const [connected, setConnected] = useState(() => getSocket().connected);
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -117,7 +120,7 @@ export function RoomPage() {
           setCurrentPlayerId(res.playerId);
           setJoinError(null);
           if (res.gameView?.view) {
-            setGameView(res.gameView.view as PlaceholderGameView);
+            setGameView(res.gameView);
           } else if (res.room.phase === 'LOBBY') {
             setGameView(null);
           }
@@ -160,7 +163,7 @@ export function RoomPage() {
     };
 
     const handleGameView = (payload: GameViewPayload) => {
-      setGameView(payload.view as PlaceholderGameView);
+      setGameView(payload);
     };
 
     const handleRoomError = (payload: { error: string }) => {
@@ -280,6 +283,12 @@ export function RoomPage() {
     setReturningToLobby(true);
     getSocket().emit(SOCKET_EVENTS.GAME_BACK_TO_LOBBY, (res) => {
       setReturningToLobby(false);
+      if (!res.ok) setActionError(res.error);
+    });
+  };
+
+  const handleGameAction = (action: TwentyNineAction | unknown) => {
+    getSocket().emit(SOCKET_EVENTS.GAME_ACTION, { action }, (res) => {
       if (!res.ok) setActionError(res.error);
     });
   };
@@ -414,6 +423,40 @@ export function RoomPage() {
     seatedPlayers.every((p) => p.connected && p.ready);
   const canStart = isHost && allSeatedReady && connected && !starting;
 
+  if (
+    room.phase === 'PLAYING' &&
+    room.gameId === 'twenty-nine' &&
+    gameView?.gameId === 'twenty-nine'
+  ) {
+    return (
+      <>
+        <TwentyNineTable
+          room={room}
+          view={gameView.view as TwentyNinePlayerView}
+          currentPlayerId={currentPlayerId}
+          connected={connected}
+          chat={chat}
+          isHost={isHost}
+          busy={returningToLobby}
+          copied={copied}
+          onAction={handleGameAction}
+          onBackToLobby={handleBackToLobby}
+          onLeave={handleLeaveRoom}
+          onCopyInvite={handleCopyInvite}
+          onSendMessage={handleSendMessage}
+        />
+        {actionError && (
+          <div
+            role="alert"
+            className="fixed top-3 left-1/2 z-[60] -translate-x-1/2 rounded-xl border border-rose-500/40 bg-rose-950/90 px-4 py-2 text-sm text-rose-200 shadow-lg"
+          >
+            {actionError}
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 px-3 py-4 sm:px-6 sm:py-6">
       <div className="mx-auto max-w-6xl space-y-4">
@@ -504,7 +547,7 @@ export function RoomPage() {
             {room.phase === 'PLAYING' ? (
               <GameStartedPlaceholder
                 room={room}
-                gameView={gameView}
+                gameView={(gameView?.view as PlaceholderGameView | undefined) ?? null}
                 currentPlayerId={currentPlayerId}
                 busy={returningToLobby}
                 onBackToLobby={handleBackToLobby}
