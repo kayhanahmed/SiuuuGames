@@ -16,4 +16,5 @@ export interface GamePlugin<TState = unknown, TAction = unknown, TPlayerView = u
   validateAction(state: TState, playerId: string, action: TAction): ActionValidationResult;
   applyAction(state: TState, playerId: string, action: TAction): TState;
   getPlayerView(state: TState, playerId: string): TPlayerView;
+  chooseBotAction?(state: TState, playerId: string): TAction | null;
 }

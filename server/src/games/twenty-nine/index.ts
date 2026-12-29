@@ -4,6 +4,7 @@ import {
   type TwentyNinePlayerView,
 } from '@siuuugames/shared';
 import type { GamePlugin } from '../types.js';
+import { chooseTwentyNineBotAction } from './bot.js';
 import {
   applyAction,
   createInitialState,
@@ -13,6 +14,7 @@ import {
   type TwentyNineState,
 } from './engine.js';
 
+export { chooseTwentyNineBotAction };
 export type { TwentyNineOptions, TwentyNineState };
 
 export const twentyNinePlugin: GamePlugin<
@@ -31,4 +33,5 @@ export const twentyNinePlugin: GamePlugin<
   validateAction,
   applyAction,
   getPlayerView,
+  chooseBotAction: chooseTwentyNineBotAction,
 };

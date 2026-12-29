@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   ALLOWED_REACTIONS,
+  BOT_MOVE_DELAY_MS,
+  BOT_TAKEOVER_GRACE_MS,
   DEFAULT_GAME_ID,
   MAX_CHAT_HISTORY,
   MAX_CHAT_LENGTH,
   MAX_NICKNAME_LENGTH,
+  MAX_ROOM_NAME_LENGTH,
+  MAX_ROOM_PASSWORD_LENGTH,
   MIN_NICKNAME_LENGTH,
   NUDGE_COOLDOWN_MS,
   REACTION_COOLDOWN_MS,
@@ -13,10 +17,12 @@ import {
   ROOM_CODE_LENGTH,
   SEAT_COUNT,
   getTeamForSeat,
+  type ActiveRoomSummary,
   type ChatMessage,
   type CreateRoomPayload,
   type GameViewPayload,
   type JoinRoomPayload,
+  type RoomBotStatusEvent,
   type RoomJoinAck,
   type RoomNudgeEvent,
   type RoomPhase,
@@ -37,12 +43,17 @@ interface InternalPlayer {
   ready: boolean;
   connected: boolean;
   disconnectedAt: number | null;
+  botControlled: boolean;
   disconnectTimer: NodeJS.Timeout | null;
+  botTakeoverTimer: NodeJS.Timeout | null;
   lastReactionAt: number;
 }
 
 interface InternalRoom {
   code: string;
+  roomName: string;
+  password: string | null;
+  createdAt: number;
   hostPlayerId: string;
   gameId: string;
   phase: RoomPhase;
@@ -52,6 +63,8 @@ interface InternalRoom {
   gameState: unknown | null;
   startedAt: number | null;
   lastNudgeAt: number;
+  botMoveTimer: NodeJS.Timeout | null;
+  abandonedTimer: NodeJS.Timeout | null;
 }
 
 interface SocketSession {
@@ -63,6 +76,8 @@ export interface RoomManagerCallbacks {
   onRoomState: (code: string, state: RoomState) => void;
   onChatMessage: (code: string, message: ChatMessage) => void;
   onGameView: (socketId: string, payload: GameViewPayload) => void;
+  onRoomsList?: (rooms: ActiveRoomSummary[]) => void;
+  onBotStatus?: (code: string, event: RoomBotStatusEvent) => void;
   onReaction?: (code: string, event: RoomReactionEvent) => void;
   onNudge?: (code: string, event: RoomNudgeEvent) => void;
   onDetachSocket?: (socketId: string, code: string) => void;
@@ -70,11 +85,14 @@ export interface RoomManagerCallbacks {
 
 export interface RoomSummary {
   code: string;
+  roomName: string;
+  hasPassword: boolean;
   gameId: string;
   phase: RoomPhase;
   playerCount: number;
   seatedCount: number;
   seatCount: number;
+  createdAt: number;
 }
 
 function isValidSeatIndex(seat: unknown): seat is SeatIndex {
@@ -87,6 +105,14 @@ function normalizeCode(code: string): string {
 
 function sanitizeNickname(raw: string): string {
   return raw.trim().replace(/\s+/g, ' ');
+}
+
+function sanitizeRoomName(raw: string | undefined, fallbackCreatorName: string): string {
+  const cleaned = (raw ?? '').trim().replace(/\s+/g, ' ');
+  if (!cleaned) {
+    return `${fallbackCreatorName}'s Table`;
+  }
+  return cleaned.slice(0, MAX_ROOM_NAME_LENGTH);
 }
 
 export class RoomManager {
@@ -106,10 +132,20 @@ export class RoomManager {
       return {
         ok: false,
         error: `Nickname must be between ${MIN_NICKNAME_LENGTH} and ${MAX_NICKNAME_LENGTH} characters.`,
+        errorCode: 'VALIDATION_ERROR',
       };
     }
     if (!playerToken) {
-      return { ok: false, error: 'Missing player token.' };
+      return { ok: false, error: 'Missing player token.', errorCode: 'VALIDATION_ERROR' };
+    }
+
+    const rawPassword = (payload.password ?? '').trim();
+    if (rawPassword.length > MAX_ROOM_PASSWORD_LENGTH) {
+      return {
+        ok: false,
+        error: `Password must be ${MAX_ROOM_PASSWORD_LENGTH} characters or fewer.`,
+        errorCode: 'VALIDATION_ERROR',
+      };
     }
 
     const requestedGameId = payload.gameId ?? DEFAULT_GAME_ID;
@@ -118,7 +154,11 @@ export class RoomManager {
       : DEFAULT_GAME_ID;
 
     if (!this.gameRegistry.has(gameId)) {
-      return { ok: false, error: `Game "${gameId}" is not registered.` };
+      return {
+        ok: false,
+        error: `Game "${gameId}" is not registered.`,
+        errorCode: 'VALIDATION_ERROR',
+      };
     }
 
     // Leave any room this socket is currently attached to before creating a new one
@@ -126,6 +166,10 @@ export class RoomManager {
 
     const code = this.generateUniqueCode();
     const playerId = randomUUID();
+    const now = Date.now();
+    const roomName = sanitizeRoomName(payload.roomName, nickname);
+    const password = rawPassword.length > 0 ? rawPassword : null;
+
     const player: InternalPlayer = {
       playerId,
       playerToken,
@@ -135,12 +179,17 @@ export class RoomManager {
       ready: false,
       connected: true,
       disconnectedAt: null,
+      botControlled: false,
       disconnectTimer: null,
+      botTakeoverTimer: null,
       lastReactionAt: 0,
     };
 
     const room: InternalRoom = {
       code,
+      roomName,
+      password,
+      createdAt: now,
       hostPlayerId: playerId,
       gameId,
       phase: 'LOBBY',
@@ -150,14 +199,17 @@ export class RoomManager {
       gameState: null,
       startedAt: null,
       lastNudgeAt: 0,
+      botMoveTimer: null,
+      abandonedTimer: null,
     };
 
     this.rooms.set(code, room);
     this.socketToSession.set(socketId, { code, playerId });
 
-    this.addSystemMessage(room, `${nickname} created room ${code}`);
+    this.addSystemMessage(room, `${nickname} created table "${roomName}" (${code})`);
     const snapshot = this.serializeRoom(room);
     this.callbacks.onRoomState(code, snapshot);
+    this.emitRoomsList();
 
     return {
       ok: true,
@@ -173,26 +225,34 @@ export class RoomManager {
     const playerToken = (payload.playerToken ?? '').trim();
 
     if (code.length !== ROOM_CODE_LENGTH) {
-      return { ok: false, error: `Room code must be ${ROOM_CODE_LENGTH} characters.` };
+      return {
+        ok: false,
+        error: `Room code must be ${ROOM_CODE_LENGTH} characters.`,
+        errorCode: 'VALIDATION_ERROR',
+      };
     }
     if (!playerToken) {
-      return { ok: false, error: 'Missing player token.' };
+      return { ok: false, error: 'Missing player token.', errorCode: 'VALIDATION_ERROR' };
     }
 
     const room = this.rooms.get(code);
     if (!room) {
-      return { ok: false, error: `Room "${code}" was not found.` };
+      return {
+        ok: false,
+        error: `Room "${code}" was not found.`,
+        errorCode: 'ROOM_NOT_FOUND',
+      };
     }
 
-    // Reconnection path: same playerToken already belongs to this room
+    // Reconnection path: same persistent playerToken (or playerId) already belongs to this room.
+    // Reconnecting seated/existing members bypass password re-entry automatically.
     const existing = this.findPlayerByToken(room, playerToken);
     if (existing) {
-      if (existing.disconnectTimer) {
-        clearTimeout(existing.disconnectTimer);
-        existing.disconnectTimer = null;
-      }
+      this.clearPlayerTimers(existing);
+      this.clearAbandonedTimer(room);
 
       const wasDisconnected = !existing.connected;
+      const wasBotControlled = existing.botControlled;
       const previousSocketId = existing.socketId;
 
       if (previousSocketId && previousSocketId !== socketId) {
@@ -208,18 +268,36 @@ export class RoomManager {
       existing.socketId = socketId;
       existing.connected = true;
       existing.disconnectedAt = null;
+      existing.botControlled = false;
       if (nickname.length >= MIN_NICKNAME_LENGTH && nickname.length <= MAX_NICKNAME_LENGTH) {
         existing.nickname = nickname;
       }
 
       this.socketToSession.set(socketId, { code, playerId: existing.playerId });
 
-      if (wasDisconnected) {
+      // Immediately cancel any scheduled bot move for this returning player
+      // (and reschedule only if a different bot-controlled seat still needs to act).
+      if (wasBotControlled) {
+        this.clearBotMoveTimer(room);
+        this.scheduleBotTurnIfNeeded(room);
+        if (existing.seat !== null) {
+          this.callbacks.onBotStatus?.(code, {
+            id: randomUUID(),
+            playerId: existing.playerId,
+            nickname: existing.nickname,
+            seat: existing.seat,
+            botControlled: false,
+            timestamp: Date.now(),
+          });
+        }
+        this.addSystemMessage(room, `${existing.nickname} is back and retook control`);
+      } else if (wasDisconnected) {
         this.addSystemMessage(room, `${existing.nickname} reconnected`);
       }
 
       const snapshot = this.serializeRoom(room);
       this.callbacks.onRoomState(code, snapshot);
+      this.emitRoomsList();
 
       const gameView = this.buildGameViewForPlayer(room, existing.playerId);
       return {
@@ -231,15 +309,35 @@ export class RoomManager {
       };
     }
 
-    // New player path
+    // New player path — enforce optional room password before letting them in
+    if (room.password !== null) {
+      const provided = (payload.password ?? '').trim();
+      if (!provided) {
+        return {
+          ok: false,
+          error: 'This table requires a password.',
+          errorCode: 'PASSWORD_REQUIRED',
+        };
+      }
+      if (provided !== room.password) {
+        return {
+          ok: false,
+          error: 'Incorrect table password.',
+          errorCode: 'WRONG_PASSWORD',
+        };
+      }
+    }
+
     if (nickname.length < MIN_NICKNAME_LENGTH || nickname.length > MAX_NICKNAME_LENGTH) {
       return {
         ok: false,
         error: `Nickname must be between ${MIN_NICKNAME_LENGTH} and ${MAX_NICKNAME_LENGTH} characters.`,
+        errorCode: 'VALIDATION_ERROR',
       };
     }
 
     this.detachSocketFromCurrentRoom(socketId, true);
+    this.clearAbandonedTimer(room);
 
     const playerId = randomUUID();
     const openSeat = room.phase === 'LOBBY' ? this.findFirstEmptySeat(room) : null;
@@ -252,7 +350,9 @@ export class RoomManager {
       ready: false,
       connected: true,
       disconnectedAt: null,
+      botControlled: false,
       disconnectTimer: null,
+      botTakeoverTimer: null,
       lastReactionAt: 0,
     };
 
@@ -266,6 +366,7 @@ export class RoomManager {
 
     const snapshot = this.serializeRoom(room);
     this.callbacks.onRoomState(code, snapshot);
+    this.emitRoomsList();
 
     const gameView = this.buildGameViewForPlayer(room, playerId);
     return {
@@ -286,6 +387,37 @@ export class RoomManager {
     this.socketToSession.delete(socketId);
     const room = this.rooms.get(session.code);
     if (!room) {
+      return { ok: true };
+    }
+
+    const player = room.players.get(session.playerId);
+    if (!player) {
+      return { ok: true };
+    }
+
+    // If a seated player explicitly leaves mid-match, treat it as a disconnect + immediate bot takeover
+    // so the remaining 3 players' active match doesn't break (unless everyone is gone -> prune room).
+    if (room.phase === 'PLAYING' && player.seat !== null) {
+      this.clearPlayerTimers(player);
+      player.socketId = null;
+      player.connected = false;
+      player.disconnectedAt = Date.now();
+
+      if (this.areAllPlayersDisconnected(room)) {
+        this.deleteRoom(room);
+        return { ok: true };
+      }
+
+      if (room.hostPlayerId === player.playerId) {
+        const nextHost = Array.from(room.players.values()).find((p) => p.connected);
+        if (nextHost) {
+          room.hostPlayerId = nextHost.playerId;
+          this.addSystemMessage(room, `${nextHost.nickname} is now the host`);
+        }
+      }
+
+      this.enableBotForPlayer(room, player, 'left the match');
+      this.emitRoomsList();
       return { ok: true };
     }
 
@@ -315,14 +447,45 @@ export class RoomManager {
       return;
     }
 
+    this.clearPlayerTimers(player);
     player.socketId = null;
     player.connected = false;
     player.disconnectedAt = Date.now();
 
-    if (player.disconnectTimer) {
-      clearTimeout(player.disconnectTimer);
+    // Active match seated player: start 25-second bot takeover timer (keep seat reserved for seamless reconnect)
+    if (room.phase === 'PLAYING' && player.seat !== null) {
+      const takeoverSec = Math.round(BOT_TAKEOVER_GRACE_MS / 1000);
+      this.addSystemMessage(
+        room,
+        `${player.nickname} disconnected (bot takes over in ${takeoverSec}s)`,
+      );
+
+      player.botTakeoverTimer = setTimeout(() => {
+        const latestRoom = this.rooms.get(room.code);
+        if (!latestRoom || latestRoom.phase !== 'PLAYING') {
+          return;
+        }
+        const latestPlayer = latestRoom.players.get(player.playerId);
+        if (
+          !latestPlayer ||
+          latestPlayer.connected ||
+          latestPlayer.seat === null ||
+          latestPlayer.botControlled
+        ) {
+          return;
+        }
+        latestPlayer.botTakeoverTimer = null;
+        this.enableBotForPlayer(latestRoom, latestPlayer);
+      }, BOT_TAKEOVER_GRACE_MS);
+      player.botTakeoverTimer.unref?.();
+
+      this.syncAbandonedTimer(room);
+      this.callbacks.onRoomState(room.code, this.serializeRoom(room));
+      this.emitRoomsList();
+      return;
     }
 
+    // Lobby or unseated spectator: 120-second eviction grace timer
     const graceSeconds = Math.round(RECONNECT_GRACE_MS / 1000);
     this.addSystemMessage(
       room,
@@ -338,11 +501,46 @@ export class RoomManager {
       if (!latestPlayer || latestPlayer.connected) {
         return;
       }
+      latestPlayer.disconnectTimer = null;
       this.evictPlayer(latestRoom, latestPlayer.playerId, 'timed out after disconnect');
     }, RECONNECT_GRACE_MS);
     player.disconnectTimer.unref?.();
 
+    this.syncAbandonedTimer(room);
     this.callbacks.onRoomState(room.code, this.serializeRoom(room));
+    this.emitRoomsList();
+  }
+
+  /** Host-only immediate bot activation ("Let Bot Play") during the 25s disconnect grace window. */
+  activateBot(socketId: string, rawTargetPlayerId: string): SimpleAck {
+    const ctx = this.getSessionContext(socketId);
+    if (!ctx) {
+      return { ok: false, error: 'You are not in a room.' };
+    }
+    const { room, player } = ctx;
+
+    if (room.hostPlayerId !== player.playerId) {
+      return { ok: false, error: 'Only the host can activate a bot.' };
+    }
+    if (room.phase !== 'PLAYING') {
+      return { ok: false, error: 'Bots can only take over during an active match.' };
+    }
+
+    const targetId = (rawTargetPlayerId ?? '').trim();
+    const target = room.players.get(targetId);
+    if (!target || target.seat === null) {
+      return { ok: false, error: 'Seated player not found.' };
+    }
+    if (target.connected) {
+      return { ok: false, error: `${target.nickname} is currently connected.` };
+    }
+    if (target.botControlled) {
+      return { ok: true };
+    }
+
+    this.clearPlayerTimers(target);
+    this.enableBotForPlayer(room, target);
+    return { ok: true };
   }
 
   selectGame(socketId: string, gameId: string): SimpleAck {
@@ -374,6 +572,7 @@ export class RoomManager {
     }
     this.addSystemMessage(room, `${player.nickname} selected ${plugin.name}`);
     this.callbacks.onRoomState(room.code, this.serializeRoom(room));
+    this.emitRoomsList();
     return { ok: true };
   }
 
@@ -441,7 +640,7 @@ export class RoomManager {
     return { ok: true };
   }
 
-  startGame(socketId: string): SimpleAck {
+  startGame(socketId: string, options?: Record<string, unknown>): SimpleAck {
     const ctx = this.getSessionContext(socketId);
     if (!ctx) {
       return { ok: false, error: 'You are not in a room.' };
@@ -487,22 +686,17 @@ export class RoomManager {
       };
     }
 
+    this.clearBotMoveTimer(room);
     const roomPlayers = seatedPlayers.map((p) => this.serializePlayer(room, p));
-    room.gameState = plugin.createInitialState(roomPlayers);
+    room.gameState = plugin.createInitialState(roomPlayers, options);
     room.phase = 'PLAYING';
     room.startedAt = Date.now();
 
     this.addSystemMessage(room, `${plugin.name} started!`);
     this.callbacks.onRoomState(room.code, this.serializeRoom(room));
-
-    for (const member of room.players.values()) {
-      if (member.socketId && member.connected) {
-        const viewPayload = this.buildGameViewForPlayer(room, member.playerId);
-        if (viewPayload) {
-          this.callbacks.onGameView(member.socketId, viewPayload);
-        }
-      }
-    }
+    this.emitRoomsList();
+    this.broadcastGameViews(room);
+    this.scheduleBotTurnIfNeeded(room);
 
     return { ok: true };
   }
@@ -518,15 +712,33 @@ export class RoomManager {
       return { ok: true };
     }
 
+    this.clearBotMoveTimer(room);
     room.phase = 'LOBBY';
     room.gameState = null;
     room.startedAt = null;
+
     for (const member of room.players.values()) {
       member.ready = false;
+      member.botControlled = false;
+      this.clearPlayerTimers(member);
+
+      // Any player still offline when returning to lobby enters standard lobby eviction window
+      if (!member.connected) {
+        member.disconnectTimer = setTimeout(() => {
+          const latestRoom = this.rooms.get(room.code);
+          if (!latestRoom) return;
+          const latestPlayer = latestRoom.players.get(member.playerId);
+          if (!latestPlayer || latestPlayer.connected) return;
+          latestPlayer.disconnectTimer = null;
+          this.evictPlayer(latestRoom, latestPlayer.playerId, 'timed out after disconnect');
+        }, RECONNECT_GRACE_MS);
+        member.disconnectTimer.unref?.();
+      }
     }
 
     this.addSystemMessage(room, `${player.nickname} returned the room to the lobby`);
     this.callbacks.onRoomState(room.code, this.serializeRoom(room));
+    this.emitRoomsList();
     return { ok: true };
   }
 
@@ -551,16 +763,13 @@ export class RoomManager {
       return { ok: false, error: validation.reason ?? 'Invalid action.' };
     }
 
+    // Clear any stale scheduled bot move on state transition (round reset, match end, double, play)
+    // and re-evaluate cleanly after applying the new state.
+    this.clearBotMoveTimer(room);
     room.gameState = plugin.applyAction(room.gameState, player.playerId, action);
 
-    for (const member of room.players.values()) {
-      if (member.socketId && member.connected) {
-        const viewPayload = this.buildGameViewForPlayer(room, member.playerId);
-        if (viewPayload) {
-          this.callbacks.onGameView(member.socketId, viewPayload);
-        }
-      }
-    }
+    this.broadcastGameViews(room);
+    this.scheduleBotTurnIfNeeded(room);
 
     return { ok: true };
   }
@@ -667,6 +876,48 @@ export class RoomManager {
     return { ok: true };
   }
 
+  /**
+   * Public summary list of active rooms for the Lobby window.
+   * NEVER exposes room passwords—only `hasPassword: boolean`.
+   */
+  listActiveRooms(): ActiveRoomSummary[] {
+    const summaries: ActiveRoomSummary[] = [];
+
+    for (const room of this.rooms.values()) {
+      if (room.players.size === 0) {
+        continue;
+      }
+      const plugin = this.gameRegistry.get(room.gameId);
+      const host = room.players.get(room.hostPlayerId);
+      const maxPlayers = plugin?.maxPlayers ?? SEAT_COUNT;
+      // Count active connected members + seated players whose seats are held
+      const activeCount = Array.from(room.players.values()).filter(
+        (p) => p.connected || p.seat !== null,
+      ).length;
+
+      summaries.push({
+        roomCode: room.code,
+        roomName: room.roomName,
+        hostName: host?.nickname ?? 'Host',
+        gameType: plugin?.name ?? room.gameId,
+        playerCount: Math.min(maxPlayers, activeCount),
+        maxPlayers,
+        status: room.phase === 'PLAYING' ? 'IN_PROGRESS' : 'WAITING',
+        hasPassword: room.password !== null,
+        createdAt: room.createdAt,
+      });
+    }
+
+    summaries.sort((a, b) => {
+      if (a.status !== b.status) {
+        return a.status === 'WAITING' ? -1 : 1;
+      }
+      return b.createdAt - a.createdAt;
+    });
+
+    return summaries;
+  }
+
   getRoomSummary(code: string): RoomSummary | null {
     const room = this.rooms.get(normalizeCode(code));
     if (!room) {
@@ -675,11 +926,14 @@ export class RoomManager {
     const seatedCount = room.seats.filter((seat) => seat !== null).length;
     return {
       code: room.code,
+      roomName: room.roomName,
+      hasPassword: room.password !== null,
       gameId: room.gameId,
       phase: room.phase,
       playerCount: room.players.size,
       seatedCount,
       seatCount: SEAT_COUNT,
+      createdAt: room.createdAt,
     };
   }
 
@@ -689,15 +943,210 @@ export class RoomManager {
 
   dispose(): void {
     for (const room of this.rooms.values()) {
-      for (const player of room.players.values()) {
-        if (player.disconnectTimer) {
-          clearTimeout(player.disconnectTimer);
-          player.disconnectTimer = null;
-        }
-      }
+      this.clearAllRoomTimers(room);
     }
     this.rooms.clear();
     this.socketToSession.clear();
+  }
+
+  private enableBotForPlayer(
+    room: InternalRoom,
+    player: InternalPlayer,
+    reasonSuffix?: string,
+  ): void {
+    if (player.seat === null || player.connected || player.botControlled) {
+      return;
+    }
+
+    player.botControlled = true;
+    const prefix = reasonSuffix ? `${player.nickname} ${reasonSuffix} — ` : '';
+    this.addSystemMessage(room, `${prefix}Bot is now playing for ${player.nickname}`);
+
+    this.callbacks.onRoomState(room.code, this.serializeRoom(room));
+    this.callbacks.onBotStatus?.(room.code, {
+      id: randomUUID(),
+      playerId: player.playerId,
+      nickname: player.nickname,
+      seat: player.seat,
+      botControlled: true,
+      timestamp: Date.now(),
+    });
+
+    this.scheduleBotTurnIfNeeded(room);
+  }
+
+  private scheduleBotTurnIfNeeded(room: InternalRoom): void {
+    this.clearBotMoveTimer(room);
+
+    if (room.phase !== 'PLAYING' || room.gameState === null) {
+      return;
+    }
+
+    const plugin = this.gameRegistry.get(room.gameId);
+    if (!plugin?.chooseBotAction) {
+      return;
+    }
+
+    // Find the first bot-controlled seated player who currently has a legal turn/action
+    const botPlayers = Array.from(room.players.values())
+      .filter((p): p is InternalPlayer & { seat: SeatIndex } => p.botControlled && !p.connected && p.seat !== null)
+      .sort((a, b) => a.seat - b.seat);
+
+    let targetPlayerId: string | null = null;
+    for (const botPlayer of botPlayers) {
+      const candidateAction = plugin.chooseBotAction(room.gameState, botPlayer.playerId);
+      if (
+        candidateAction !== null &&
+        plugin.validateAction(room.gameState, botPlayer.playerId, candidateAction).valid
+      ) {
+        targetPlayerId = botPlayer.playerId;
+        break;
+      }
+    }
+
+    if (!targetPlayerId) {
+      return;
+    }
+
+    const scheduledForId = targetPlayerId;
+    room.botMoveTimer = setTimeout(() => {
+      const latestRoom = this.rooms.get(room.code);
+      if (!latestRoom) {
+        return;
+      }
+      latestRoom.botMoveTimer = null;
+
+      if (latestRoom.phase !== 'PLAYING' || latestRoom.gameState === null) {
+        return;
+      }
+
+      const latestPlugin = this.gameRegistry.get(latestRoom.gameId);
+      if (!latestPlugin?.chooseBotAction) {
+        return;
+      }
+
+      const latestPlayer = latestRoom.players.get(scheduledForId);
+      // Re-check that the seat is still bot-controlled and offline
+      if (
+        !latestPlayer ||
+        !latestPlayer.botControlled ||
+        latestPlayer.connected ||
+        latestPlayer.seat === null
+      ) {
+        this.scheduleBotTurnIfNeeded(latestRoom);
+        return;
+      }
+
+      const action = latestPlugin.chooseBotAction(latestRoom.gameState, latestPlayer.playerId);
+      if (
+        action === null ||
+        !latestPlugin.validateAction(latestRoom.gameState, latestPlayer.playerId, action).valid
+      ) {
+        return;
+      }
+
+      latestRoom.gameState = latestPlugin.applyAction(
+        latestRoom.gameState,
+        latestPlayer.playerId,
+        action,
+      );
+      this.broadcastGameViews(latestRoom);
+      this.scheduleBotTurnIfNeeded(latestRoom);
+    }, BOT_MOVE_DELAY_MS);
+    room.botMoveTimer.unref?.();
+  }
+
+  private broadcastGameViews(room: InternalRoom): void {
+    for (const member of room.players.values()) {
+      if (member.socketId && member.connected) {
+        const viewPayload = this.buildGameViewForPlayer(room, member.playerId);
+        if (viewPayload) {
+          this.callbacks.onGameView(member.socketId, viewPayload);
+        }
+      }
+    }
+  }
+
+  private emitRoomsList(): void {
+    this.callbacks.onRoomsList?.(this.listActiveRooms());
+  }
+
+  private areAllPlayersDisconnected(room: InternalRoom): boolean {
+    for (const member of room.players.values()) {
+      if (member.connected) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private syncAbandonedTimer(room: InternalRoom): void {
+    if (!this.areAllPlayersDisconnected(room)) {
+      this.clearAbandonedTimer(room);
+      return;
+    }
+    if (room.abandonedTimer) {
+      return;
+    }
+    room.abandonedTimer = setTimeout(() => {
+      const latestRoom = this.rooms.get(room.code);
+      if (!latestRoom) {
+        return;
+      }
+      latestRoom.abandonedTimer = null;
+      if (this.areAllPlayersDisconnected(latestRoom)) {
+        this.deleteRoom(latestRoom);
+      }
+    }, RECONNECT_GRACE_MS);
+    room.abandonedTimer.unref?.();
+  }
+
+  private deleteRoom(room: InternalRoom): void {
+    this.clearAllRoomTimers(room);
+    for (const member of room.players.values()) {
+      if (member.socketId) {
+        const mapped = this.socketToSession.get(member.socketId);
+        if (mapped && mapped.code === room.code) {
+          this.socketToSession.delete(member.socketId);
+        }
+      }
+    }
+    room.players.clear();
+    this.rooms.delete(room.code);
+    this.emitRoomsList();
+  }
+
+  private clearPlayerTimers(player: InternalPlayer): void {
+    if (player.disconnectTimer) {
+      clearTimeout(player.disconnectTimer);
+      player.disconnectTimer = null;
+    }
+    if (player.botTakeoverTimer) {
+      clearTimeout(player.botTakeoverTimer);
+      player.botTakeoverTimer = null;
+    }
+  }
+
+  private clearBotMoveTimer(room: InternalRoom): void {
+    if (room.botMoveTimer) {
+      clearTimeout(room.botMoveTimer);
+      room.botMoveTimer = null;
+    }
+  }
+
+  private clearAbandonedTimer(room: InternalRoom): void {
+    if (room.abandonedTimer) {
+      clearTimeout(room.abandonedTimer);
+      room.abandonedTimer = null;
+    }
+  }
+
+  private clearAllRoomTimers(room: InternalRoom): void {
+    this.clearBotMoveTimer(room);
+    this.clearAbandonedTimer(room);
+    for (const player of room.players.values()) {
+      this.clearPlayerTimers(player);
+    }
   }
 
   private getSessionContext(
@@ -731,6 +1180,20 @@ export class RoomManager {
     this.callbacks.onDetachSocket?.(socketId, session.code);
 
     if (evictImmediately) {
+      const player = room.players.get(session.playerId);
+      if (player && room.phase === 'PLAYING' && player.seat !== null) {
+        this.clearPlayerTimers(player);
+        player.socketId = null;
+        player.connected = false;
+        player.disconnectedAt = Date.now();
+        if (this.areAllPlayersDisconnected(room)) {
+          this.deleteRoom(room);
+        } else {
+          this.enableBotForPlayer(room, player, 'left the match');
+          this.emitRoomsList();
+        }
+        return;
+      }
       this.evictPlayer(room, session.playerId, 'left the room');
     }
   }
@@ -741,10 +1204,7 @@ export class RoomManager {
       return;
     }
 
-    if (player.disconnectTimer) {
-      clearTimeout(player.disconnectTimer);
-      player.disconnectTimer = null;
-    }
+    this.clearPlayerTimers(player);
 
     if (player.socketId) {
       const mapped = this.socketToSession.get(player.socketId);
@@ -760,7 +1220,7 @@ export class RoomManager {
     room.players.delete(playerId);
 
     if (room.players.size === 0) {
-      this.rooms.delete(room.code);
+      this.deleteRoom(room);
       return;
     }
 
@@ -773,12 +1233,14 @@ export class RoomManager {
       this.addSystemMessage(room, `${nextHost.nickname} is now the host`);
     }
 
+    this.syncAbandonedTimer(room);
     this.callbacks.onRoomState(room.code, this.serializeRoom(room));
+    this.emitRoomsList();
   }
 
   private findPlayerByToken(room: InternalRoom, playerToken: string): InternalPlayer | undefined {
     for (const player of room.players.values()) {
-      if (player.playerToken === playerToken) {
+      if (player.playerToken === playerToken || player.playerId === playerToken) {
         return player;
       }
     }
@@ -835,6 +1297,7 @@ export class RoomManager {
       ready: player.ready,
       connected: player.connected,
       disconnectedAt: player.disconnectedAt,
+      botControlled: player.botControlled,
       isHost: room.hostPlayerId === player.playerId,
     };
   }
@@ -851,6 +1314,9 @@ export class RoomManager {
 
     return {
       code: room.code,
+      roomName: room.roomName,
+      hasPassword: room.password !== null,
+      createdAt: room.createdAt,
       hostPlayerId: room.hostPlayerId,
       gameId: room.gameId,
       phase: room.phase,
@@ -859,6 +1325,7 @@ export class RoomManager {
       chat: [...room.chat],
       availableGames: this.gameRegistry.listMetadata(),
       reconnectGraceMs: RECONNECT_GRACE_MS,
+      botTakeoverGraceMs: BOT_TAKEOVER_GRACE_MS,
       startedAt: room.startedAt,
     };
   }

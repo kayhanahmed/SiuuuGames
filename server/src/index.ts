@@ -40,6 +40,12 @@ const roomManager = new RoomManager(gameRegistry, {
   onGameView(socketId, payload) {
     io.to(socketId).emit(SOCKET_EVENTS.GAME_VIEW, payload);
   },
+  onRoomsList(rooms) {
+    io.emit(SOCKET_EVENTS.ROOMS_LIST, rooms);
+  },
+  onBotStatus(code, event) {
+    io.to(code).emit(SOCKET_EVENTS.ROOM_BOT_STATUS, event);
+  },
   onReaction(code, event) {
     io.to(code).emit(SOCKET_EVENTS.ROOM_REACTION, event);
   },

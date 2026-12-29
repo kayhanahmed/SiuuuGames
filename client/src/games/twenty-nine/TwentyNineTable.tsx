@@ -4,6 +4,7 @@ import {
   REACTION_COOLDOWN_MS,
   type ChatMessage,
   type CompletedTrick,
+  type RoomBotStatusEvent,
   type RoomNudgeEvent,
   type RoomReactionEvent,
   type RoomState,
@@ -15,11 +16,13 @@ import {
 import {
   ArrowLeft,
   BellRing,
+  Bot,
   Check,
   Copy,
   Crown,
   Eye,
   History,
+  Lock,
   LogOut,
   MessageSquare,
   Smile,
@@ -67,7 +70,9 @@ interface TwentyNineTableProps {
   copied: boolean;
   lastReaction: RoomReactionEvent | null;
   lastNudge: RoomNudgeEvent | null;
+  lastBotStatus: RoomBotStatusEvent | null;
   onAction: (action: TwentyNineAction) => void;
+  onActivateBot: (targetPlayerId: string) => void;
   onBackToLobby: () => void;
   onLeave: () => void;
   onCopyInvite: () => void;
@@ -92,6 +97,10 @@ interface PlaqueProps {
   isTurn: boolean;
   isSelf?: boolean;
   online: boolean;
+  botControlled?: boolean;
+  reconnectingRemainingSec?: number | null;
+  canActivateBot?: boolean;
+  onActivateBot?: () => void;
   compact?: boolean;
   reaction?: ActiveReaction;
   canNudge?: boolean;
@@ -104,6 +113,10 @@ function Plaque({
   isTurn,
   isSelf = false,
   online,
+  botControlled = false,
+  reconnectingRemainingSec = null,
+  canActivateBot = false,
+  onActivateBot,
   compact = false,
   reaction,
   canNudge = false,
@@ -114,8 +127,10 @@ function Plaque({
     info.team === 'A'
       ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-200'
       : 'border-sky-400/50 bg-sky-400/15 text-sky-200';
+  const showGraceReconnecting = !online && !botControlled;
+
   return (
-    <div className={`relative flex items-center ${compact ? 'flex-col gap-1' : 'gap-1.5'}`}>
+    <div className={`relative flex items-center ${compact ? 'flex-col gap-1' : 'flex-col gap-1 sm:flex-row sm:gap-1.5'}`}>
       {reaction && (
         <div
           key={reaction.id}
@@ -127,19 +142,19 @@ function Plaque({
       )}
 
       <div
-        className={`salon-glass flex gap-1 text-xs ${
-          compact ? 'max-w-[82px] flex-col items-center rounded-2xl px-2 py-1 sm:max-w-[96px]' : 'items-center rounded-full px-3 py-1.5'
-        } ${isTurn ? 'turn-pulse' : ''}`}
+        className={`salon-glass flex flex-col items-center gap-0.5 text-xs ${
+          compact ? 'max-w-[92px] rounded-2xl px-2 py-1 sm:max-w-[106px]' : 'rounded-2xl px-3 py-1.5 sm:flex-row sm:gap-1.5 sm:rounded-full'
+        } ${isTurn ? 'turn-pulse' : ''} ${botControlled ? 'border-cyan-300/60' : showGraceReconnecting ? 'border-amber-400/55' : ''}`}
       >
         <div className="flex items-center justify-center gap-1">
           {info.isBidder && <Crown className="h-3 w-3 shrink-0 text-[#d4af37] sm:h-3.5 sm:w-3.5" aria-label="Bidder" />}
-          <span className={`truncate font-semibold text-white ${compact ? 'max-w-[58px] text-[11px] sm:max-w-[70px] sm:text-xs' : 'max-w-[96px]'}`}>
+          <span className={`truncate font-semibold text-white ${compact ? 'max-w-[60px] text-[11px] sm:max-w-[72px] sm:text-xs' : 'max-w-[96px]'}`}>
             {info.nickname}
             {isSelf && <span className="ml-1 text-[10px] font-normal text-slate-400">(you)</span>}
           </span>
-          {!online && <WifiOff className="h-3 w-3 shrink-0 text-rose-400" aria-label="Offline" />}
         </div>
-        <div className="flex items-center justify-center gap-1">
+
+        <div className="flex flex-wrap items-center justify-center gap-1">
           <span className={`rounded-full border px-1.5 text-[9.5px] font-bold sm:text-[10px] ${teamClass}`}>{info.team}</span>
           {info.isDealer && (
             <span className="rounded-full bg-[#d4af37] px-1.5 text-[9.5px] font-extrabold text-[#1a1405] sm:text-[10px]" title="Dealer">
@@ -149,26 +164,58 @@ function Plaque({
           {info.isFolded && (
             <span className="rounded-full bg-slate-600 px-1.5 text-[9.5px] font-semibold text-slate-100 sm:text-[10px]">Folded</span>
           )}
+          {botControlled && (
+            <span
+              className="inline-flex items-center gap-0.5 rounded-full border border-cyan-300/85 bg-cyan-950/95 px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wide text-cyan-200 shadow-sm sm:text-[10px]"
+              title="Controlled by 29 Bot until player reconnects"
+            >
+              <Bot className="h-2.5 w-2.5 text-cyan-300 sm:h-3 sm:w-3" />
+              Bot
+            </span>
+          )}
         </div>
+
+        {showGraceReconnecting && (
+          <div className="flex items-center gap-1 text-[9.5px] font-semibold whitespace-nowrap text-amber-300 sm:text-[10px]">
+            <WifiOff className="h-2.5 w-2.5 shrink-0 animate-pulse" aria-hidden="true" />
+            <span>
+              Reconnecting…{reconnectingRemainingSec !== null ? ` ${reconnectingRemainingSec}s` : ''}
+            </span>
+          </div>
+        )}
       </div>
 
-      {canNudge && onNudge && (
-        <button
-          type="button"
-          disabled={nudgeCooldownSec > 0}
-          onClick={onNudge}
-          title={
-            nudgeCooldownSec > 0
-              ? `Nudge available in ${nudgeCooldownSec}s`
-              : `Gently nudge ${info.nickname}`
-          }
-          aria-label={`Nudge ${info.nickname}`}
-          className="salon-glass inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold text-[#f3e3a1] transition hover:border-[#d4af37] hover:bg-[#d4af37]/20 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:h-7"
-        >
-          <BellRing className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-          {nudgeCooldownSec > 0 && <span>{nudgeCooldownSec}s</span>}
-        </button>
-      )}
+      <div className="flex items-center gap-1">
+        {canActivateBot && onActivateBot && (
+          <button
+            type="button"
+            onClick={onActivateBot}
+            title={`Let bot take over immediately for ${info.nickname}`}
+            className="salon-glass inline-flex h-6 items-center gap-1 rounded-full border-cyan-300/60 bg-cyan-950/85 px-2 text-[9.5px] font-extrabold whitespace-nowrap text-cyan-200 transition hover:border-cyan-200 hover:bg-cyan-900/90 active:scale-95 sm:h-7 sm:px-2.5 sm:text-[10px]"
+          >
+            <Bot className="h-3 w-3 shrink-0 text-cyan-300" />
+            <span>Let Bot Play</span>
+          </button>
+        )}
+
+        {canNudge && onNudge && (
+          <button
+            type="button"
+            disabled={nudgeCooldownSec > 0}
+            onClick={onNudge}
+            title={
+              nudgeCooldownSec > 0
+                ? `Nudge available in ${nudgeCooldownSec}s`
+                : `Gently nudge ${info.nickname}`
+            }
+            aria-label={`Nudge ${info.nickname}`}
+            className="salon-glass inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold text-[#f3e3a1] transition hover:border-[#d4af37] hover:bg-[#d4af37]/20 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:h-7"
+          >
+            <BellRing className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+            {nudgeCooldownSec > 0 && <span>{nudgeCooldownSec}s</span>}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -207,7 +254,9 @@ export function TwentyNineTable({
   copied,
   lastReaction,
   lastNudge,
+  lastBotStatus,
   onAction,
+  onActivateBot,
   onBackToLobby,
   onLeave,
   onCopyInvite,
@@ -226,6 +275,8 @@ export function TwentyNineTable({
   const [nudgeCooldownUntil, setNudgeCooldownUntil] = useState(0);
   const [nudgeCooldownSec, setNudgeCooldownSec] = useState(0);
   const [nudgeToast, setNudgeToast] = useState<string | null>(null);
+  const [botToast, setBotToast] = useState<{ text: string; isBot: boolean } | null>(null);
+  const [graceTickNow, setGraceTickNow] = useState(() => Date.now());
   const [turnPillShaking, setTurnPillShaking] = useState(false);
 
   const logEndRef = useRef<HTMLDivElement | null>(null);
@@ -237,6 +288,7 @@ export function TwentyNineTable({
   const reactionTimersRef = useRef<Record<string, number>>({});
   const lastProcessedReactionIdRef = useRef<string | null>(null);
   const lastProcessedNudgeTsRef = useRef<number | null>(null);
+  const lastProcessedBotStatusIdRef = useRef<string | null>(null);
 
   const perspective: SeatIndex = view.mySeat ?? 0;
   const weTeam = view.myTeam ?? 'A';
@@ -420,6 +472,33 @@ export function TwentyNineTable({
     return () => window.clearInterval(id);
   }, [nudgeCooldownUntil]);
 
+  // Bot takeover / player return toast banner
+  useEffect(() => {
+    if (!lastBotStatus || lastBotStatus.id === lastProcessedBotStatusIdRef.current) return;
+    lastProcessedBotStatusIdRef.current = lastBotStatus.id;
+
+    setBotToast({
+      text: lastBotStatus.botControlled
+        ? `Bot is playing for ${lastBotStatus.nickname}`
+        : `${lastBotStatus.nickname} is back`,
+      isBot: lastBotStatus.botControlled,
+    });
+
+    const timer = window.setTimeout(() => setBotToast(null), 3400);
+    return () => window.clearTimeout(timer);
+  }, [lastBotStatus]);
+
+  // Live 1s countdown tick while any seated player is inside the 25s reconnect grace window
+  const hasGraceDisconnection = room.players.some(
+    (p) => p.seat !== null && !p.connected && !p.botControlled,
+  );
+  useEffect(() => {
+    if (!hasGraceDisconnection) return;
+    setGraceTickNow(Date.now());
+    const id = window.setInterval(() => setGraceTickNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasGraceDisconnection]);
+
   // Trigger hold (600ms) -> sweep (450ms) animation whenever a trick completes
   useEffect(() => {
     const prev = prevTrickMetaRef.current;
@@ -498,7 +577,16 @@ export function TwentyNineTable({
   const rightInfo = infoAt('right');
   const selfInfo = infoAt('bottom');
 
-  const isOnline = (playerId: string) => room.players.find((p) => p.playerId === playerId)?.connected ?? true;
+  const roomPlayerById = (playerId: string) => room.players.find((p) => p.playerId === playerId);
+  const isOnline = (playerId: string) => roomPlayerById(playerId)?.connected ?? true;
+  const isBotControlled = (playerId: string) => roomPlayerById(playerId)?.botControlled ?? false;
+  const getReconnectingSec = (playerId: string): number | null => {
+    const rp = roomPlayerById(playerId);
+    if (!rp || rp.connected || rp.botControlled || !rp.disconnectedAt) return null;
+    const graceMs = room.botTakeoverGraceMs ?? 25_000;
+    return Math.max(0, Math.ceil((graceMs - (graceTickNow - rp.disconnectedAt)) / 1000));
+  };
+
   const playing = view.phase === 'PLAYING';
   const myTurnPlaying = playing && isMyTurn;
   const sortedHand = sortHandBySuit(view.myHand);
@@ -510,7 +598,11 @@ export function TwentyNineTable({
     !isSpectator &&
     isTurnPhase &&
     view.turnSeat === info.seat &&
-    info.playerId !== currentPlayerId;
+    info.playerId !== currentPlayerId &&
+    !isBotControlled(info.playerId);
+
+  const canHostActivateBot = (info: TwentyNinePlayerPublicInfo) =>
+    isHost && !isOnline(info.playerId) && !isBotControlled(info.playerId);
 
   const nameAt = (seat: SeatIndex) => view.players.find((p) => p.seat === seat)?.nickname ?? `Seat ${seat}`;
 
@@ -531,13 +623,37 @@ export function TwentyNineTable({
         </div>
       )}
 
+      {/* Non-intrusive Bot Takeover / Player Return Banner */}
+      {botToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`salon-glass fixed ${nudgeToast ? 'top-26' : 'top-14'} left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold shadow-xl sm:text-sm ${
+            botToast.isBot
+              ? 'border-cyan-300/75 text-cyan-100'
+              : 'border-emerald-400/75 text-emerald-200'
+          }`}
+        >
+          {botToast.isBot ? (
+            <Bot className="h-4 w-4 shrink-0 text-cyan-300" />
+          ) : (
+            <Check className="h-4 w-4 shrink-0 text-emerald-300" />
+          )}
+          <span>{botToast.text}</span>
+        </div>
+      )}
+
       {/* Top bar */}
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs">
           <span className="font-extrabold tracking-tight text-white">
             Siuuu<span className="text-[#d4af37]">Games</span>
           </span>
-          <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono font-bold tracking-widest text-slate-200">
+          <span className="hidden max-w-[160px] truncate font-semibold text-[#f3e3a1]/90 md:inline">
+            {room.roomName}
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono font-bold tracking-widest text-slate-200">
+            {room.hasPassword && <Lock className="h-2.5 w-2.5 text-[#d4af37]" />}
             {room.code}
           </span>
           <span
@@ -628,6 +744,10 @@ export function TwentyNineTable({
                       info={topInfo}
                       isTurn={view.turnSeat === topInfo.seat}
                       online={isOnline(topInfo.playerId)}
+                      botControlled={isBotControlled(topInfo.playerId)}
+                      reconnectingRemainingSec={getReconnectingSec(topInfo.playerId)}
+                      canActivateBot={canHostActivateBot(topInfo)}
+                      onActivateBot={() => onActivateBot(topInfo.playerId)}
                       reaction={activeReactions[topInfo.playerId]}
                       canNudge={canNudgeSeat(topInfo)}
                       nudgeCooldownSec={nudgeCooldownSec}
@@ -647,6 +767,10 @@ export function TwentyNineTable({
                       info={leftInfo}
                       isTurn={view.turnSeat === leftInfo.seat}
                       online={isOnline(leftInfo.playerId)}
+                      botControlled={isBotControlled(leftInfo.playerId)}
+                      reconnectingRemainingSec={getReconnectingSec(leftInfo.playerId)}
+                      canActivateBot={canHostActivateBot(leftInfo)}
+                      onActivateBot={() => onActivateBot(leftInfo.playerId)}
                       reaction={activeReactions[leftInfo.playerId]}
                       canNudge={canNudgeSeat(leftInfo)}
                       nudgeCooldownSec={nudgeCooldownSec}
@@ -666,6 +790,10 @@ export function TwentyNineTable({
                       info={rightInfo}
                       isTurn={view.turnSeat === rightInfo.seat}
                       online={isOnline(rightInfo.playerId)}
+                      botControlled={isBotControlled(rightInfo.playerId)}
+                      reconnectingRemainingSec={getReconnectingSec(rightInfo.playerId)}
+                      canActivateBot={canHostActivateBot(rightInfo)}
+                      onActivateBot={() => onActivateBot(rightInfo.playerId)}
                       reaction={activeReactions[rightInfo.playerId]}
                       canNudge={canNudgeSeat(rightInfo)}
                       nudgeCooldownSec={nudgeCooldownSec}
@@ -693,6 +821,7 @@ export function TwentyNineTable({
                     isSelf={!isSpectator}
                     isTurn={view.turnSeat === selfInfo.seat}
                     online={isOnline(selfInfo.playerId)}
+                    botControlled={isBotControlled(selfInfo.playerId)}
                     reaction={activeReactions[selfInfo.playerId]}
                   />
                 )}

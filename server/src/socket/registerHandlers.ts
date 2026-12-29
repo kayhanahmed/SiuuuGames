@@ -11,6 +11,15 @@ export type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
 export function registerSocketHandlers(io: TypedIOServer, roomManager: RoomManager): void {
   io.on('connection', (socket: TypedSocket) => {
+    // Immediately send the live active rooms list on socket connect
+    socket.emit(SOCKET_EVENTS.ROOMS_LIST, roomManager.listActiveRooms());
+
+    socket.on(SOCKET_EVENTS.ROOMS_LIST, (ack) => {
+      const list = roomManager.listActiveRooms();
+      socket.emit(SOCKET_EVENTS.ROOMS_LIST, list);
+      ack?.(list);
+    });
+
     socket.on(SOCKET_EVENTS.ROOM_CREATE, (payload, ack) => {
       const result = roomManager.createRoom(socket.id, payload);
       if (result.ok) {
@@ -25,7 +34,10 @@ export function registerSocketHandlers(io: TypedIOServer, roomManager: RoomManag
       const result = roomManager.joinRoom(socket.id, payload);
       if (result.ok) {
         socket.join(result.room.code);
-      } else {
+      } else if (
+        result.errorCode !== 'PASSWORD_REQUIRED' &&
+        result.errorCode !== 'WRONG_PASSWORD'
+      ) {
         socket.emit(SOCKET_EVENTS.ROOM_ERROR, { error: result.error });
       }
       ack?.(result);
@@ -83,6 +95,14 @@ export function registerSocketHandlers(io: TypedIOServer, roomManager: RoomManag
 
     socket.on(SOCKET_EVENTS.GAME_ACTION, (payload, ack) => {
       const result = roomManager.handleGameAction(socket.id, payload?.action);
+      if (!result.ok) {
+        socket.emit(SOCKET_EVENTS.ROOM_ERROR, { error: result.error });
+      }
+      ack?.(result);
+    });
+
+    socket.on(SOCKET_EVENTS.GAME_ACTIVATE_BOT, (payload, ack) => {
+      const result = roomManager.activateBot(socket.id, payload?.targetPlayerId ?? '');
       if (!result.ok) {
         socket.emit(SOCKET_EVENTS.ROOM_ERROR, { error: result.error });
       }

@@ -1,9 +1,11 @@
 import {
   MAX_NICKNAME_LENGTH,
+  MAX_ROOM_PASSWORD_LENGTH,
   SOCKET_EVENTS,
   type ChatMessage,
   type GameViewPayload,
   type PlaceholderGameView,
+  type RoomBotStatusEvent,
   type RoomNudgeEvent,
   type RoomReactionEvent,
   type RoomState,
@@ -18,6 +20,8 @@ import {
   Copy,
   Crown,
   Gamepad2,
+  KeyRound,
+  Lock,
   LogOut,
   Play,
   Spade,
@@ -42,6 +46,8 @@ import { useSoundMute } from '../lib/sound';
 interface RoomLocationState {
   initialRoom?: RoomState;
   initialPlayerId?: string;
+  initialGameView?: GameViewPayload;
+  sessionPassword?: string;
 }
 
 export function RoomPage() {
@@ -71,20 +77,30 @@ export function RoomPage() {
     }
     return [];
   });
-  const [gameView, setGameView] = useState<GameViewPayload | null>(null);
+  const [gameView, setGameView] = useState<GameViewPayload | null>(() => {
+    if (locationState?.initialRoom?.code === roomCode && locationState.initialGameView) {
+      return locationState.initialGameView;
+    }
+    return null;
+  });
   const [connected, setConnected] = useState(() => getSocket().connected);
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [passwordRequired, setPasswordRequired] = useState(false);
+  const [passwordDraft, setPasswordDraft] = useState('');
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
   const [returningToLobby, setReturningToLobby] = useState(false);
   const [lastReaction, setLastReaction] = useState<RoomReactionEvent | null>(null);
   const [lastNudge, setLastNudge] = useState<RoomNudgeEvent | null>(null);
+  const [lastBotStatus, setLastBotStatus] = useState<RoomBotStatusEvent | null>(null);
   const [muted, toggleMuted] = useSoundMute();
 
   const playerTokenRef = useRef<string>(getOrCreatePlayerToken());
   const nicknameRef = useRef<string>(nickname);
+  const passwordRef = useRef<string>(locationState?.sessionPassword ?? '');
   const leftManuallyRef = useRef(false);
 
   useEffect(() => {
@@ -101,10 +117,11 @@ export function RoomPage() {
   }, []);
 
   const joinRoomOnSocket = useCallback(
-    (displayName: string) => {
+    (displayName: string, overridePassword?: string) => {
       if (!displayName.trim() || !roomCode || leftManuallyRef.current) return;
 
       const socket = getSocket();
+      const pw = (overridePassword ?? passwordRef.current).trim();
       setJoining(true);
       setJoinError(null);
 
@@ -114,14 +131,33 @@ export function RoomPage() {
           code: roomCode,
           nickname: displayName.trim(),
           playerToken: playerTokenRef.current,
+          ...(pw ? { password: pw } : {}),
         },
         (res) => {
           setJoining(false);
           if (!res.ok) {
+            if (res.errorCode === 'PASSWORD_REQUIRED') {
+              setPasswordRequired(true);
+              setPasswordError(null);
+              setRoom(null);
+              return;
+            }
+            if (res.errorCode === 'WRONG_PASSWORD') {
+              setPasswordRequired(true);
+              setPasswordError(res.error);
+              setRoom(null);
+              return;
+            }
+            setPasswordRequired(false);
             setJoinError(res.error);
             setRoom(null);
             return;
           }
+          if (pw) {
+            passwordRef.current = pw;
+          }
+          setPasswordRequired(false);
+          setPasswordError(null);
           setRoom(res.room);
           setChat(res.room.chat);
           setCurrentPlayerId(res.playerId);
@@ -138,7 +174,7 @@ export function RoomPage() {
   );
 
   // Subscribe to socket events and auto-join/reconnect whenever connected
-  // IMPORTANT: Never emit room:leave on unmount so refreshing the tab preserves the 120s seat grace window.
+  // IMPORTANT: Never emit room:leave on unmount so refreshing the tab preserves the seat & bot handback.
   useEffect(() => {
     if (!roomCode) return;
 
@@ -185,6 +221,10 @@ export function RoomPage() {
       setLastNudge(event);
     };
 
+    const handleBotStatus = (event: RoomBotStatusEvent) => {
+      setLastBotStatus(event);
+    };
+
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on(SOCKET_EVENTS.ROOM_STATE, handleRoomState);
@@ -193,6 +233,7 @@ export function RoomPage() {
     socket.on(SOCKET_EVENTS.ROOM_ERROR, handleRoomError);
     socket.on(SOCKET_EVENTS.ROOM_REACTION, handleReaction);
     socket.on(SOCKET_EVENTS.ROOM_NUDGE, handleNudge);
+    socket.on(SOCKET_EVENTS.ROOM_BOT_STATUS, handleBotStatus);
 
     setConnected(socket.connected);
 
@@ -209,6 +250,7 @@ export function RoomPage() {
       socket.off(SOCKET_EVENTS.ROOM_ERROR, handleRoomError);
       socket.off(SOCKET_EVENTS.ROOM_REACTION, handleReaction);
       socket.off(SOCKET_EVENTS.ROOM_NUDGE, handleNudge);
+      socket.off(SOCKET_EVENTS.ROOM_BOT_STATUS, handleBotStatus);
     };
   }, [roomCode, joinRoomOnSocket, appendUniqueChat]);
 
@@ -237,6 +279,20 @@ export function RoomPage() {
     const socket = ensureSocketConnected();
     if (socket.connected) {
       joinRoomOnSocket(trimmed);
+    }
+  };
+
+  const handlePasswordSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedPw = passwordDraft.trim();
+    if (!trimmedPw) {
+      setPasswordError('Please enter the table password.');
+      return;
+    }
+    setPasswordError(null);
+    const socket = ensureSocketConnected();
+    if (socket.connected) {
+      joinRoomOnSocket(nickname, trimmedPw);
     }
   };
 
@@ -308,6 +364,12 @@ export function RoomPage() {
 
   const handleGameAction = (action: TwentyNineAction | unknown) => {
     getSocket().emit(SOCKET_EVENTS.GAME_ACTION, { action }, (res) => {
+      if (!res.ok) setActionError(res.error);
+    });
+  };
+
+  const handleActivateBot = (targetPlayerId: string) => {
+    getSocket().emit(SOCKET_EVENTS.GAME_ACTIVATE_BOT, { targetPlayerId }, (res) => {
       if (!res.ok) setActionError(res.error);
     });
   };
@@ -396,6 +458,80 @@ export function RoomPage() {
     );
   }
 
+  // Direct invite URL / room code requires a table password
+  if (passwordRequired && !room) {
+    return (
+      <div className="salon-bg flex min-h-screen flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-sm space-y-5">
+          <div className="text-center">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d4af37]/55 bg-[#d4af37]/15 text-[#f3e3a1] shadow-lg">
+              <KeyRound className="h-6 w-6" />
+            </div>
+            <h1 className="text-2xl font-extrabold text-[#fcfaf4]">
+              Locked Table <span className="font-mono tracking-wider text-[#f3e3a1]">{roomCode}</span>
+            </h1>
+            <p className="mt-1 text-sm text-[#d9ccb2]/80">
+              Enter the table password to join as <b className="text-[#fcfaf4]">{nickname}</b>
+            </p>
+          </div>
+
+          <form
+            onSubmit={handlePasswordSubmit}
+            className="salon-glass space-y-4 rounded-3xl border-[#d4af37]/40 p-5 sm:p-6"
+          >
+            <div>
+              <label
+                htmlFor="invite-password"
+                className="mb-1.5 block text-[11px] font-bold tracking-[0.18em] text-[#e9d58a]/90 uppercase"
+              >
+                Table Password
+              </label>
+              <input
+                id="invite-password"
+                type="password"
+                autoFocus
+                value={passwordDraft}
+                onChange={(e) => {
+                  setPasswordDraft(e.target.value);
+                  if (passwordError) setPasswordError(null);
+                }}
+                maxLength={MAX_ROOM_PASSWORD_LENGTH}
+                placeholder="Enter password…"
+                className="w-full rounded-xl border border-[#d4af37]/30 bg-black/50 px-4 py-3 text-base text-[#fcfaf4] placeholder-[#a89c85]/60 outline-none transition focus:border-[#d4af37] focus:ring-2 focus:ring-[#d4af37]/25"
+              />
+            </div>
+
+            {passwordError && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-400/40 bg-rose-950/60 px-3.5 py-2.5 text-xs font-medium text-rose-200 sm:text-sm"
+              >
+                {passwordError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={joining}
+              className="lounge-gold-btn inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-extrabold tracking-wide transition active:scale-[0.99] disabled:opacity-60"
+            >
+              <Lock className="h-4 w-4" />
+              {joining ? 'Checking…' : 'Unlock & Join Table'}
+            </button>
+
+            <Link
+              to="/"
+              className="flex items-center justify-center gap-1.5 text-xs text-[#d9ccb2]/75 transition hover:text-[#f3e3a1]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Home
+            </Link>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   // Room not found or join failed
   if (joinError && !room) {
     return (
@@ -470,7 +606,9 @@ export function RoomPage() {
           copied={copied}
           lastReaction={lastReaction}
           lastNudge={lastNudge}
+          lastBotStatus={lastBotStatus}
           onAction={handleGameAction}
+          onActivateBot={handleActivateBot}
           onBackToLobby={handleBackToLobby}
           onLeave={handleLeaveRoom}
           onCopyInvite={handleCopyInvite}
@@ -519,9 +657,18 @@ export function RoomPage() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-black tracking-wide text-[#fcfaf4] uppercase">
-                    Siuuu<span className="text-[#d4af37]">Games</span>
+                  <span className="text-sm font-black tracking-wide text-[#fcfaf4]">
+                    {room.roomName}
                   </span>
+                  {room.hasPassword && (
+                    <span
+                      title="Password-protected table"
+                      className="inline-flex items-center gap-0.5 rounded-full border border-[#d4af37]/45 bg-[#d4af37]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#f3e3a1]"
+                    >
+                      <Lock className="h-2.5 w-2.5" />
+                      Locked
+                    </span>
+                  )}
                   <span
                     className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                       connected && !joining

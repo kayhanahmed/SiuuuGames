@@ -11,10 +11,10 @@ function c(rank: Rank, suit: Suit): Card {
 
 function makePlayers(): RoomPlayer[] {
   return [
-    { playerId: 'p0', nickname: 'Alice', seat: 0, team: 'A', ready: true, connected: true, disconnectedAt: null, isHost: true },
-    { playerId: 'p1', nickname: 'Bob', seat: 1, team: 'B', ready: true, connected: true, disconnectedAt: null, isHost: false },
-    { playerId: 'p2', nickname: 'Cara', seat: 2, team: 'A', ready: true, connected: true, disconnectedAt: null, isHost: false },
-    { playerId: 'p3', nickname: 'Dan', seat: 3, team: 'B', ready: true, connected: true, disconnectedAt: null, isHost: false },
+    { playerId: 'p0', nickname: 'Alice', seat: 0, team: 'A', ready: true, connected: true, disconnectedAt: null, botControlled: false, isHost: true },
+    { playerId: 'p1', nickname: 'Bob', seat: 1, team: 'B', ready: true, connected: true, disconnectedAt: null, botControlled: false, isHost: false },
+    { playerId: 'p2', nickname: 'Cara', seat: 2, team: 'A', ready: true, connected: true, disconnectedAt: null, botControlled: false, isHost: false },
+    { playerId: 'p3', nickname: 'Dan', seat: 3, team: 'B', ready: true, connected: true, disconnectedAt: null, botControlled: false, isHost: false },
   ];
 }
 
