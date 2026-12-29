@@ -1,5 +1,6 @@
 import type { Card, Rank, Suit } from '@siuuugames/shared';
 import type { CSSProperties } from 'react';
+import { CardBack } from './CardBack';
 import { SUIT_META } from './cardUtils';
 
 export type CardSize = 'xs' | 'sm' | 'md' | 'lg' | 'fan';
@@ -20,11 +21,11 @@ interface PlayingCardProps {
 
 const SIZE_CLASSES: Record<CardSize, { box: string; index: string; pip: string }> = {
   xs: { box: 'h-10 w-7 rounded-[5px]', index: 'text-[8px]', pip: 'text-sm' },
-  sm: { box: 'h-14 w-10 rounded-md', index: 'text-[9px]', pip: 'text-lg' },
-  md: { box: 'h-20 w-14 rounded-lg sm:h-24 sm:w-16', index: 'text-[11px] sm:text-xs', pip: 'text-3xl' },
-  lg: { box: 'h-24 w-16 rounded-lg sm:h-28 sm:w-20', index: 'text-xs sm:text-sm', pip: 'text-4xl' },
+  sm: { box: 'h-13 w-9 rounded-md', index: 'text-[8.5px]', pip: 'text-base' },
+  md: { box: 'h-[66px] w-[46px] rounded-md sm:h-24 sm:w-16 sm:rounded-lg', index: 'text-[9.5px] sm:text-xs', pip: 'text-2xl sm:text-3xl' },
+  lg: { box: 'h-[78px] w-[53px] rounded-lg sm:h-28 sm:w-20', index: 'text-[10.5px] sm:text-sm', pip: 'text-3xl sm:text-4xl' },
   // Sized by the --cw / --ch CSS variables of the surrounding `.fan` container
-  fan: { box: 'h-[var(--ch)] w-[var(--cw)] rounded-md sm:rounded-lg', index: 'text-[8px]', pip: 'text-lg' },
+  fan: { box: 'h-[var(--ch)] w-[var(--cw)] rounded-[5px] sm:rounded-lg', index: 'text-[8px]', pip: 'text-lg' },
 };
 
 const SUIT_HEX: Record<Suit, string> = {
@@ -273,14 +274,10 @@ export function PlayingCard({
 
   if (faceDown || !card) {
     return (
-      <div
+      <CardBack
         style={style}
-        className={`card-back ${sizing.box} shrink-0 ${enter} ${className}`}
-        aria-hidden="true"
-      >
-        <div className="absolute inset-[18%] rotate-45 rounded-[3px] border border-[#d4af37]/60" />
-        <div className="absolute inset-[32%] rotate-45 rounded-[2px] border border-[#d4af37]/35" />
-      </div>
+        className={`${sizing.box} shrink-0 ${enter} ${className}`}
+      />
     );
   }
 

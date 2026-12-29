@@ -15,6 +15,160 @@
   }
 }
 
+/* Keep component base classes inside @layer components so Tailwind utility classes
+   (such as `absolute`, `fixed`, `!h-6`) always override `position: relative` cleanly. */
+@layer components {
+  .salon-bg {
+    background:
+      radial-gradient(circle at 12% 14%, rgba(235, 178, 92, 0.16) 0%, rgba(235, 178, 92, 0.03) 28%, transparent 52%),
+      radial-gradient(circle at 88% 82%, rgba(56, 189, 248, 0.10) 0%, rgba(56, 189, 248, 0.02) 30%, transparent 55%),
+      radial-gradient(circle at 86% 16%, rgba(212, 175, 55, 0.12) 0%, transparent 40%),
+      radial-gradient(ellipse at 50% 45%, #121b2e 0%, #0b111f 55%, #060912 100%);
+    background-color: #080c16;
+  }
+
+  .salon-table {
+    position: relative;
+    background:
+      radial-gradient(ellipse at 50% 38%, rgba(255, 240, 200, 0.10) 0%, rgba(255, 240, 200, 0) 45%),
+      radial-gradient(ellipse at 50% 50%, #0f332d 0%, #0b2420 55%, #071a17 100%);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    box-shadow:
+      inset 0 0 0 1px rgba(212, 175, 55, 0.12),
+      inset 0 0 60px rgba(0, 0, 0, 0.45),
+      0 20px 60px rgba(0, 0, 0, 0.55);
+  }
+
+  .salon-glass {
+    background: rgba(8, 20, 18, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(212, 175, 55, 0.24);
+    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Brass-inlaid felt tray for "We | Trump | They" resting directly on the emerald table */
+  .felt-chaka-tray {
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(212, 175, 55, 0.14), transparent 70%),
+      linear-gradient(180deg, rgba(6, 28, 24, 0.88) 0%, rgba(5, 22, 19, 0.92) 100%);
+    border: 1px solid rgba(212, 175, 55, 0.62);
+    box-shadow:
+      inset 0 2px 8px rgba(0, 0, 0, 0.65),
+      inset 0 0 0 1px rgba(243, 227, 161, 0.12),
+      0 8px 22px rgba(0, 0, 0, 0.42);
+  }
+
+  .card-face {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(145deg, #fffdf9 0%, #f8f3e9 55%, #efe6d6 100%);
+    border: 1px solid rgba(120, 100, 60, 0.38);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 6px 14px rgba(0, 0, 0, 0.45),
+      0 1px 2px rgba(0, 0, 0, 0.5);
+  }
+
+  .card-back {
+    position: relative;
+    overflow: hidden;
+    background:
+      repeating-linear-gradient(45deg, rgba(212, 175, 55, 0.24) 0 1px, transparent 1px 7px),
+      repeating-linear-gradient(-45deg, rgba(212, 175, 55, 0.24) 0 1px, transparent 1px 7px),
+      linear-gradient(145deg, #0b1528 0%, #162747 50%, #091120 100%);
+    border: 1px solid rgba(212, 175, 55, 0.72);
+    box-shadow:
+      inset 0 0 0 2.5px #0b1528,
+      inset 0 0 0 3.5px rgba(212, 175, 55, 0.55),
+      0 5px 12px rgba(0, 0, 0, 0.5);
+  }
+
+  .card-back-shell {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(145deg, #fffdf9 0%, #f7f1e3 100%);
+    border: 1px solid rgba(180, 152, 92, 0.72);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 5px 14px rgba(0, 0, 0, 0.52);
+  }
+
+  .lounge-gold-btn {
+    background: linear-gradient(180deg, #f5e6aa 0%, #d4af37 52%, #a27b22 100%);
+    color: #1a1304;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      0 8px 22px rgba(212, 175, 55, 0.22);
+  }
+
+  .lounge-gold-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, #faf0c2 0%, #e0bc4a 52%, #b08727 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.7),
+      0 10px 26px rgba(212, 175, 55, 0.34);
+  }
+
+  .lobby-table-stage {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 360px;
+    padding: 12px;
+    border-radius: 9999px;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(255, 220, 180, 0.16), transparent 55%),
+      repeating-linear-gradient(35deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px),
+      linear-gradient(160deg, #563120 0%, #341b11 45%, #1e0f09 100%);
+    box-shadow:
+      inset 0 2px 3px rgba(255, 220, 180, 0.24),
+      inset 0 -8px 18px rgba(0, 0, 0, 0.65),
+      0 0 0 1px rgba(212, 175, 55, 0.18),
+      0 20px 48px rgba(0, 0, 0, 0.65),
+      0 4px 0 #120905;
+  }
+
+  .lobby-table-stage > .table-trim {
+    display: flex;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+  }
+
+  .lobby-table-stage .table-felt {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+  }
+
+  @media (min-width: 640px) {
+    .lobby-table-stage {
+      height: 410px;
+      padding: 16px;
+    }
+  }
+}
+
+/* ---------- Home lounge floating cards ---------- */
+
+@keyframes lounge-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.lounge-float {
+  animation: lounge-float 6.5s ease-in-out infinite;
+}
+
+.lounge-float-slow {
+  animation: lounge-float 9s ease-in-out infinite;
+}
+
 .chat-scroll::-webkit-scrollbar {
   width: 6px;
 }
@@ -26,50 +180,6 @@
 .chat-scroll::-webkit-scrollbar-thumb {
   background-color: rgba(148, 163, 184, 0.25);
   border-radius: 9999px;
-}
-
-/* ---------- Warm late-night friends' lounge / adda backdrop ---------- */
-
-.salon-bg {
-  background:
-    radial-gradient(circle at 12% 14%, rgba(224, 152, 62, 0.20) 0%, rgba(224, 152, 62, 0.04) 28%, transparent 52%),
-    radial-gradient(circle at 88% 82%, rgba(196, 108, 44, 0.16) 0%, rgba(196, 108, 44, 0.03) 30%, transparent 55%),
-    radial-gradient(circle at 84% 16%, rgba(235, 178, 92, 0.11) 0%, transparent 38%),
-    radial-gradient(ellipse at 50% 48%, rgba(112, 72, 38, 0.26) 0%, transparent 62%),
-    repeating-linear-gradient(90deg, rgba(255, 210, 150, 0.015) 0 1px, transparent 1px 5px),
-    radial-gradient(ellipse at 50% 45%, #1d130d 0%, #120b07 52%, #070504 100%);
-  background-color: #100a07;
-}
-
-.salon-table {
-  position: relative;
-  background:
-    radial-gradient(ellipse at 50% 38%, rgba(255, 240, 200, 0.10) 0%, rgba(255, 240, 200, 0) 45%),
-    radial-gradient(ellipse at 50% 50%, #0f332d 0%, #0b2420 55%, #071a17 100%);
-  border: 1px solid rgba(212, 175, 55, 0.3);
-  box-shadow:
-    inset 0 0 0 1px rgba(212, 175, 55, 0.12),
-    inset 0 0 60px rgba(0, 0, 0, 0.45),
-    0 20px 60px rgba(0, 0, 0, 0.55);
-}
-
-.salon-glass {
-  background: rgba(6, 17, 16, 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(212, 175, 55, 0.22);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
-}
-
-.card-face {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(145deg, #fffdf9 0%, #f8f3e9 55%, #efe6d6 100%);
-  border: 1px solid rgba(120, 100, 60, 0.35);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 6px 14px rgba(0, 0, 0, 0.45),
-    0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 .card-face.card-gold-frame::before {
@@ -114,20 +224,6 @@
   animation: sheen-glint 3.6s ease-in-out infinite;
 }
 
-.card-back {
-  position: relative;
-  overflow: hidden;
-  background:
-    repeating-linear-gradient(45deg, rgba(212, 175, 55, 0.22) 0 1px, transparent 1px 7px),
-    repeating-linear-gradient(-45deg, rgba(212, 175, 55, 0.22) 0 1px, transparent 1px 7px),
-    linear-gradient(145deg, #0b1528 0%, #14223d 50%, #091120 100%);
-  border: 1px solid rgba(212, 175, 55, 0.7);
-  box-shadow:
-    inset 0 0 0 3px #0b1528,
-    inset 0 0 0 4px rgba(212, 175, 55, 0.55),
-    0 5px 12px rgba(0, 0, 0, 0.5);
-}
-
 .card-enter {
   animation: card-enter 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
 }
@@ -140,7 +236,7 @@
 @keyframes card-enter {
   from {
     opacity: 0;
-    transform: translateY(30px) scale(0.8) rotate(-6deg);
+    transform: translateY(24px) scale(0.84) rotate(-5deg);
   }
   to {
     opacity: 1;
@@ -168,14 +264,15 @@
   }
 }
 
-/* ---------- Authentic oval card table ---------- */
+/* ---------- Authentic spacious oval card table ---------- */
 
 .table-stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 5;
-  padding: 14px;
-  border-radius: 9999px;
+  min-height: 478px;
+  aspect-ratio: 3 / 4.25;
+  padding: 9px;
+  border-radius: 112px;
   /* dark padded espresso / mahogany leather rail */
   background:
     radial-gradient(ellipse at 50% 0%, rgba(255, 220, 180, 0.16), transparent 55%),
@@ -185,24 +282,15 @@
     inset 0 2px 3px rgba(255, 220, 180, 0.22),
     inset 0 -8px 18px rgba(0, 0, 0, 0.65),
     0 0 0 1px rgba(0, 0, 0, 0.7),
-    0 28px 60px rgba(0, 0, 0, 0.7),
-    0 6px 0 #120905;
-}
-
-@media (min-width: 640px) {
-  .table-stage {
-    aspect-ratio: 16 / 10;
-    padding: 24px;
-    margin-inline: auto;
-    width: min(100%, 56rem, max(34rem, calc((100svh - 300px) * 1.6)));
-  }
+    0 24px 56px rgba(0, 0, 0, 0.7),
+    0 5px 0 #120905;
 }
 
 .table-trim {
   width: 100%;
   height: 100%;
-  padding: 3px;
-  border-radius: 9999px;
+  padding: 2.5px;
+  border-radius: 103px;
   background: linear-gradient(135deg, #f3e3a1 0%, #d4af37 35%, #8a6a1c 65%, #d4af37 100%);
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.55),
@@ -213,30 +301,62 @@
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 9999px;
+  border-radius: 100px;
   background:
-    radial-gradient(ellipse at 50% 34%, rgba(255, 243, 205, 0.2) 0%, rgba(255, 243, 205, 0) 52%),
+    radial-gradient(ellipse at 50% 42%, rgba(255, 243, 205, 0.19) 0%, rgba(255, 243, 205, 0) 54%),
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at 50% 50%, #12473e 0%, #0d3831 55%, #082721 100%);
+    radial-gradient(ellipse at 50% 50%, #134b42 0%, #0d3831 56%, #082721 100%);
   box-shadow:
-    inset 0 0 46px rgba(0, 0, 0, 0.62),
+    inset 0 0 48px rgba(0, 0, 0, 0.62),
     inset 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
-/* Opponent fan card dimensions (roughly 2x the original mini stacks) */
+@media (min-width: 640px) {
+  .table-stage {
+    aspect-ratio: 16 / 9.2;
+    min-height: 440px;
+    padding: 18px;
+    border-radius: 9999px;
+    margin-inline: auto;
+    width: min(100%, 58rem, max(40rem, calc((100svh - 210px) * 1.74)));
+  }
+
+  .table-trim,
+  .table-felt {
+    border-radius: 9999px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .table-stage {
+    aspect-ratio: 16 / 9;
+    padding: 20px;
+    width: min(100%, 66rem, max(48rem, calc((100svh - 205px) * 1.8)));
+  }
+}
+
+@media (min-width: 1280px) {
+  .table-stage {
+    width: min(100%, 70rem, max(52rem, calc((100svh - 205px) * 1.82)));
+  }
+}
+
+/* Opponent fan card dimensions: compact & airy on mobile, large & realistic on desktop */
 .fan {
-  --cw: 38px;
-  --ch: 54px;
+  --cw: 28px;
+  --ch: 40px;
+  --fan-step: 0.22;
 }
 
 @media (min-width: 640px) {
   .fan {
-    --cw: 58px;
-    --ch: 84px;
+    --cw: 54px;
+    --ch: 78px;
+    --fan-step: 0.27;
   }
 }
 
-/* ---------- Tight centered trick slots ---------- */
+/* ---------- Balanced centered trick slots ---------- */
 
 .trick-slot {
   position: absolute;
@@ -245,36 +365,36 @@
 }
 
 .trick-slot-top {
-  transform: translate(-50%, calc(-50% - 24px));
+  transform: translate(-50%, calc(-50% - 22px));
 }
 
 .trick-slot-bottom {
-  transform: translate(-50%, calc(-50% + 24px));
+  transform: translate(-50%, calc(-50% + 22px));
 }
 
 .trick-slot-left {
-  transform: translate(calc(-50% - 44px), -50%);
+  transform: translate(calc(-50% - 34px), -50%);
 }
 
 .trick-slot-right {
-  transform: translate(calc(-50% + 44px), -50%);
+  transform: translate(calc(-50% + 34px), -50%);
 }
 
 @media (min-width: 640px) {
   .trick-slot-top {
-    transform: translate(-50%, calc(-50% - 34px));
+    transform: translate(-50%, calc(-50% - 38px));
   }
 
   .trick-slot-bottom {
-    transform: translate(-50%, calc(-50% + 34px));
+    transform: translate(-50%, calc(-50% + 38px));
   }
 
   .trick-slot-left {
-    transform: translate(calc(-50% - 58px), -50%);
+    transform: translate(calc(-50% - 64px), -50%);
   }
 
   .trick-slot-right {
-    transform: translate(calc(-50% + 58px), -50%);
+    transform: translate(calc(-50% + 64px), -50%);
   }
 }
 

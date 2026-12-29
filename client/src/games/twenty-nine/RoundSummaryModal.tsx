@@ -27,8 +27,8 @@ export function RoundSummaryModal({ view, isHost, busy = false, onAction, onBack
   );
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="salon-glass max-h-full w-full max-w-md overflow-y-auto rounded-3xl p-5">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4 lg:pl-28">
+      <div className="salon-glass max-h-full w-full max-w-[410px] overflow-y-auto rounded-3xl p-5">
         <div className="text-center">
           {matchOver ? (
             <>

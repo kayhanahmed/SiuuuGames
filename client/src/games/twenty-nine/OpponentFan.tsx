@@ -14,11 +14,11 @@ interface OpponentFanProps {
 export function OpponentFan({ count, side }: OpponentFanProps) {
   const n = Math.max(0, Math.min(8, count));
   const mid = (n - 1) / 2;
-  const widthExpr = `calc(var(--cw) * ${1 + 0.3 * Math.max(0, n - 1)})`;
+  const widthExpr = `calc(var(--cw) * (1 + var(--fan-step, 0.25) * ${Math.max(0, n - 1)}))`;
   const heightExpr = 'calc(var(--ch) * 1.12)';
 
   const pill = (
-    <span className="absolute -bottom-2.5 left-1/2 z-20 -translate-x-1/2 rounded-full border border-[#1a1405]/40 bg-[#d4af37] px-2 text-[11px] font-bold text-[#1a1405] shadow-md">
+    <span className="absolute -bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full border border-[#1a1405]/40 bg-[#d4af37] px-1.5 text-[10px] leading-3.5 font-bold text-[#1a1405] shadow-md sm:px-2 sm:text-[11px] sm:leading-4">
       {n}
     </span>
   );
@@ -41,8 +41,8 @@ export function OpponentFan({ count, side }: OpponentFanProps) {
           key={i}
           className="absolute top-0"
           style={{
-            left: `calc(var(--cw) * 0.3 * ${i})`,
-            transform: `rotate(${-(i - mid) * 3.5}deg)`,
+            left: `calc(var(--cw) * var(--fan-step, 0.25) * ${i})`,
+            transform: `rotate(${-(i - mid) * 3}deg)`,
             transformOrigin: 'top center',
             zIndex: i,
           }}

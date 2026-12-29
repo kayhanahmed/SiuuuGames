@@ -23,7 +23,6 @@ import {
   Spade,
   Volume2,
   VolumeX,
-  Wifi,
   WifiOff,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -332,28 +331,28 @@ export function RoomPage() {
   // Invite URL opened directly by a player who has not set a nickname yet
   if (!nickname.trim()) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      <div className="salon-bg flex min-h-screen flex-col items-center justify-center px-4 py-10">
         <div className="w-full max-w-md space-y-5">
           <div className="text-center">
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
-              <Spade className="h-6 w-6 fill-emerald-400/20" />
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#d4af37]/50 bg-gradient-to-b from-[#173e36] to-[#0a211d] text-[#f3e3a1] shadow-lg">
+              <Spade className="h-6 w-6 fill-[#d4af37]/25" />
             </div>
-            <h1 className="text-2xl font-bold text-white">
-              Join Room <span className="font-mono text-emerald-400">{roomCode}</span>
+            <h1 className="text-2xl font-extrabold text-[#fcfaf4]">
+              Join Table <span className="font-mono tracking-wider text-[#f3e3a1]">{roomCode}</span>
             </h1>
-            <p className="mt-1 text-sm text-slate-400">
-              Pick a display nickname to hop into the lobby
+            <p className="mt-1 text-sm text-[#d9ccb2]/80">
+              Pick a display nickname to pull up a chair
             </p>
           </div>
 
           <form
             onSubmit={handleNicknameSubmit}
-            className="space-y-4 rounded-3xl border border-slate-800 bg-slate-900/75 p-5 sm:p-6"
+            className="salon-glass space-y-4 rounded-3xl border-[#d4af37]/35 p-5 sm:p-6"
           >
             <div>
               <label
                 htmlFor="invite-nickname"
-                className="mb-1.5 block text-xs font-semibold tracking-wide text-slate-300 uppercase"
+                className="mb-1.5 block text-[11px] font-bold tracking-[0.18em] text-[#e9d58a]/90 uppercase"
               >
                 Display Nickname
               </label>
@@ -368,25 +367,25 @@ export function RoomPage() {
                 }}
                 maxLength={MAX_NICKNAME_LENGTH}
                 placeholder="e.g. Tariq"
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-base text-white placeholder-slate-500 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                className="w-full rounded-xl border border-[#d4af37]/25 bg-black/45 px-4 py-3 text-base text-[#fcfaf4] placeholder-[#a89c85]/60 outline-none transition focus:border-[#d4af37] focus:ring-2 focus:ring-[#d4af37]/25"
               />
             </div>
 
             {joinError && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-300">
+              <div className="rounded-xl border border-rose-400/35 bg-rose-950/55 px-3.5 py-2.5 text-sm text-rose-200">
                 {joinError}
               </div>
             )}
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 active:scale-[0.99]"
+              className="lounge-gold-btn w-full rounded-xl px-4 py-3 text-sm font-extrabold tracking-wide transition active:scale-[0.99]"
             >
               Join Lobby
             </button>
             <Link
               to="/"
-              className="flex items-center justify-center gap-1.5 text-xs text-slate-400 transition hover:text-slate-200"
+              className="flex items-center justify-center gap-1.5 text-xs text-[#d9ccb2]/75 transition hover:text-[#f3e3a1]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to Home
@@ -400,24 +399,24 @@ export function RoomPage() {
   // Room not found or join failed
   if (joinError && !room) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md space-y-4 rounded-3xl border border-slate-800 bg-slate-900/75 p-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 text-rose-400">
+      <div className="salon-bg flex min-h-screen flex-col items-center justify-center px-4 py-10">
+        <div className="salon-glass w-full max-w-md space-y-4 rounded-3xl border-[#d4af37]/30 p-6 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-rose-400/35 bg-rose-950/50 text-rose-300">
             <WifiOff className="h-6 w-6" />
           </div>
-          <h1 className="text-xl font-bold text-white">Couldn’t join room</h1>
-          <p className="text-sm text-slate-400">{joinError}</p>
+          <h1 className="text-xl font-bold text-[#fcfaf4]">Couldn’t join table</h1>
+          <p className="text-sm text-[#d9ccb2]/80">{joinError}</p>
           <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-center">
             <button
               type="button"
               onClick={() => joinRoomOnSocket(nickname)}
-              className="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+              className="lounge-gold-btn rounded-xl px-4 py-2.5 text-sm font-bold transition"
             >
               Try Again
             </button>
             <Link
               to="/"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#d4af37]/30 bg-black/35 px-4 py-2.5 text-sm font-semibold text-[#fcfaf4] transition hover:border-[#d4af37]/60"
             >
               <ArrowLeft className="h-4 w-4" />
               Home
@@ -431,11 +430,11 @@ export function RoomPage() {
   // Initial loading / reconnecting before first room snapshot arrives
   if (!room) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-4">
+      <div className="salon-bg flex min-h-screen flex-col items-center justify-center px-4">
         <div className="text-center">
-          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-slate-700 border-t-emerald-400" />
-          <p className="text-sm font-medium text-slate-300">
-            Joining room <span className="font-mono text-emerald-400">{roomCode}</span>…
+          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-[#d4af37]/25 border-t-[#d4af37]" />
+          <p className="text-sm font-medium text-[#d9ccb2]">
+            Joining table <span className="font-mono font-bold tracking-widest text-[#f3e3a1]">{roomCode}</span>…
           </p>
         </div>
       </div>
@@ -491,87 +490,96 @@ export function RoomPage() {
     );
   }
 
+  const missingPlayers = Math.max(0, requiredPlayers - seatedPlayers.length);
+  const unreadyCount = seatedPlayers.filter((p) => !p.connected || !p.ready).length;
+  const lobbyStatusText = allSeatedReady
+    ? 'All 4 players ready!'
+    : missingPlayers > 0
+      ? `Waiting for ${missingPlayers} more ${missingPlayers === 1 ? 'player' : 'players'}…`
+      : `Waiting for ${unreadyCount} ${unreadyCount === 1 ? 'player' : 'players'} to ready up…`;
+
   return (
-    <div className="min-h-screen bg-slate-950 px-3 py-4 sm:px-6 sm:py-6">
+    <div className="salon-bg min-h-screen px-3 py-4 sm:px-6 sm:py-6">
       <div className="mx-auto max-w-6xl space-y-4">
-        {/* Header Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <Link
-              to="/"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 transition hover:bg-emerald-500/25"
-              aria-label="SiuuuGames home"
+        {/* Top Lounge Bar */}
+        <header className="salon-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[#d4af37]/30 px-3.5 py-2.5 sm:px-4 sm:py-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={handleLeaveRoom}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#d4af37]/25 bg-black/35 px-3 text-xs font-semibold text-[#d9ccb2] transition hover:border-rose-400/50 hover:bg-rose-950/40 hover:text-rose-200"
             >
-              <Spade className="h-4 w-4 fill-emerald-400/20" />
-            </Link>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-extrabold tracking-tight text-white">
-                  Siuuu<span className="text-emerald-400">Games</span>
-                </span>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                    connected && !joining
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                  }`}
-                >
-                  {connected && !joining ? (
-                    <>
-                      <Wifi className="h-2.5 w-2.5" /> Live
-                    </>
-                  ) : (
-                    <>
-                      <WifiOff className="h-2.5 w-2.5" /> Reconnecting…
-                    </>
-                  )}
-                </span>
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Leave</span>
+            </button>
+
+            <div className="flex items-center gap-2">
+              <div className="hidden h-8 w-8 items-center justify-center rounded-xl border border-[#d4af37]/45 bg-gradient-to-b from-[#173e36] to-[#0a211d] text-[#f3e3a1] sm:flex">
+                <Spade className="h-4 w-4 fill-[#d4af37]/25" />
               </div>
-              <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
-                <span>Room</span>
-                <span className="font-mono text-sm font-bold tracking-widest text-white">
-                  {room.code}
-                </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-black tracking-wide text-[#fcfaf4] uppercase">
+                    Siuuu<span className="text-[#d4af37]">Games</span>
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      connected && !joining
+                        ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+                        : 'border-amber-400/35 bg-amber-500/15 text-amber-300'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        connected && !joining ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
+                      }`}
+                    />
+                    {connected && !joining ? 'Live' : 'Reconnecting…'}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Stylish Table Code Ticket Pill + 1-click Copy Invite Link */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center overflow-hidden rounded-xl border border-[#d4af37]/50 bg-black/45 shadow-[inset_0_1px_0_rgba(243,227,161,0.12)]">
+              <div className="flex items-center gap-2 px-3 py-1.5">
+                <span className="text-[9px] font-bold tracking-[0.2em] text-[#e9d58a]/75 uppercase">
+                  Table
+                </span>
+                <span className="font-mono text-sm font-black tracking-[0.28em] text-[#f7e8b0] sm:text-base">
+                  {room.code}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyInvite}
+                className="inline-flex h-full items-center gap-1.5 border-l border-[#d4af37]/35 bg-[#d4af37]/15 px-3 py-2 text-xs font-bold text-[#f3e3a1] transition hover:bg-[#d4af37]/25 active:scale-[0.98]"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-300" />
+                    <span className="text-emerald-300">Copied!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Copy Invite Link</span>
+                    <span className="sm:hidden">Copy</span>
+                  </>
+                )}
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={toggleMuted}
               aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
               title={muted ? 'Unmute sounds' : 'Mute sounds'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 transition hover:border-emerald-500/50 hover:bg-slate-700 active:scale-[0.98]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#d4af37]/30 bg-black/35 text-[#f3e3a1] transition hover:border-[#d4af37]/65 hover:bg-[#d4af37]/15 active:scale-[0.98]"
             >
-              {muted ? <VolumeX className="h-4 w-4 text-slate-400" /> : <Volume2 className="h-4 w-4 text-emerald-400" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCopyInvite}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-100 transition hover:border-emerald-500/50 hover:bg-slate-700 active:scale-[0.98]"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  <span className="text-emerald-300">Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5 text-slate-300" />
-                  <span>Copy Invite Link</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLeaveRoom}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-400 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Leave</span>
+              {muted ? <VolumeX className="h-4 w-4 text-slate-400" /> : <Volume2 className="h-4 w-4 text-[#f3e3a1]" />}
             </button>
           </div>
         </header>
@@ -579,13 +587,13 @@ export function RoomPage() {
         {actionError && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-300"
+            className="rounded-xl border border-rose-400/35 bg-rose-950/60 px-4 py-2.5 text-sm text-rose-200"
           >
             {actionError}
           </div>
         )}
 
-        {/* Main Content Grid */}
+        {/* Main Lounge Grid */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <main className="space-y-4 lg:col-span-2">
             {room.phase === 'PLAYING' ? (
@@ -599,19 +607,19 @@ export function RoomPage() {
             ) : (
               <>
                 {/* Game Selector Card */}
-                <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
+                <section className="salon-glass rounded-2xl border-[#d4af37]/30 p-3.5 sm:p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-emerald-400">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#d4af37]/40 bg-[#d4af37]/12 text-[#f3e3a1]">
                         <Gamepad2 className="h-4 w-4" />
                       </div>
                       <div>
-                        <div className="text-xs font-semibold tracking-wide text-slate-400 uppercase">
+                        <div className="text-[10px] font-bold tracking-[0.18em] text-[#e9d58a]/80 uppercase">
                           Selected Game
                         </div>
-                        <div className="text-sm font-semibold text-white">
+                        <div className="text-sm font-bold text-[#fcfaf4]">
                           {selectedGame?.name ?? room.gameId}
-                          <span className="ml-2 text-xs font-normal text-slate-400">
+                          <span className="ml-2 text-xs font-normal text-[#d9ccb2]/75">
                             ({requiredPlayers} players)
                           </span>
                         </div>
@@ -620,36 +628,36 @@ export function RoomPage() {
 
                     {isHost ? (
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300">
-                          <Crown className="h-3 w-3" /> Host
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#d4af37]/35 bg-[#d4af37]/12 px-2 py-0.5 text-[10px] font-bold text-[#f3e3a1]">
+                          <Crown className="h-3 w-3 text-[#d4af37]" /> Host
                         </span>
                         <select
                           aria-label="Select game"
                           value={room.gameId}
                           onChange={(e) => handleSelectGame(e.target.value)}
-                          className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-medium text-white outline-none transition focus:border-emerald-500"
+                          className="rounded-xl border border-[#d4af37]/35 bg-black/50 px-3 py-2 text-sm font-semibold text-[#fcfaf4] outline-none transition focus:border-[#d4af37]"
                         >
                           {room.availableGames.map((game) => (
-                            <option key={game.id} value={game.id}>
+                            <option key={game.id} value={game.id} className="bg-[#120b07] text-[#fcfaf4]">
                               {game.name}
                             </option>
                           ))}
                         </select>
                       </div>
                     ) : (
-                      <span className="self-start rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-400 sm:self-auto">
+                      <span className="self-start rounded-full border border-[#d4af37]/25 bg-black/35 px-3 py-1 text-xs text-[#d9ccb2]/80 sm:self-auto">
                         Host selects game
                       </span>
                     )}
                   </div>
                   {selectedGame?.description && (
-                    <p className="mt-2.5 text-xs text-slate-400">
+                    <p className="mt-2 text-xs text-[#c7b799]/80">
                       {selectedGame.description}
                     </p>
                   )}
                 </section>
 
-                {/* 4-Seat Team Grid */}
+                {/* Interactive Oval Table Seat Picker */}
                 <SeatGrid
                   seats={room.seats}
                   players={room.players}
@@ -659,18 +667,25 @@ export function RoomPage() {
                   onSelectSeat={handleSelectSeat}
                 />
 
-                {/* Ready & Start Action Bar */}
-                <section className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="text-sm text-slate-300">
-                    <span className="font-semibold text-white">
-                      {readyCount}/{requiredPlayers}
-                    </span>{' '}
-                    players seated & ready
-                    {!me?.seat && me?.seat !== 0 && (
-                      <span className="ml-2 text-xs text-amber-300">
-                        Pick an empty seat to ready up
+                {/* Ready & Deal/Start Controls */}
+                <section className="salon-glass flex flex-col gap-3 rounded-2xl border-[#d4af37]/30 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="text-sm font-bold text-[#fcfaf4]">
+                      <span className={allSeatedReady ? 'text-emerald-300' : 'text-[#f3e3a1]'}>
+                        {lobbyStatusText}
                       </span>
-                    )}
+                    </div>
+                    <div className="mt-0.5 text-xs text-[#d9ccb2]/75">
+                      <span className="font-semibold text-[#fcfaf4]">
+                        {readyCount}/{requiredPlayers}
+                      </span>{' '}
+                      players seated &amp; ready
+                      {me?.seat === null && (
+                        <span className="ml-2 text-amber-300">
+                          · Take an empty seat to ready up
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -680,12 +695,12 @@ export function RoomPage() {
                       onClick={handleToggleReady}
                       className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none ${
                         me?.ready
-                          ? 'border border-emerald-500/40 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
-                          : 'border border-slate-700 bg-slate-800 text-white hover:bg-slate-700'
+                          ? 'border border-emerald-400/60 bg-emerald-500/20 text-emerald-200 shadow-[0_0_16px_rgba(52,211,153,0.2)] hover:bg-emerald-500/30'
+                          : 'border border-[#d4af37]/40 bg-black/40 text-[#f3e3a1] hover:border-[#d4af37]/75 hover:bg-[#d4af37]/15'
                       }`}
                     >
                       <CheckCircle2 className="h-4 w-4" />
-                      {me?.ready ? 'Ready!' : 'Ready Up'}
+                      {me?.ready ? 'Ready ✓' : 'Ready Up'}
                     </button>
 
                     {isHost && (
@@ -693,10 +708,10 @@ export function RoomPage() {
                         type="button"
                         disabled={!canStart}
                         onClick={handleStartGame}
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500 sm:flex-none"
+                        className="lounge-gold-btn inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-6 py-3 text-sm font-extrabold tracking-wide transition active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-black/40 disabled:bg-none disabled:text-slate-500 disabled:shadow-none sm:flex-none"
                       >
                         <Play className="h-4 w-4 fill-current" />
-                        {starting ? 'Starting…' : 'Start Game'}
+                        {starting ? 'Dealing…' : 'Deal & Start Game'}
                       </button>
                     )}
                   </div>
@@ -710,6 +725,7 @@ export function RoomPage() {
               messages={chat}
               currentPlayerId={currentPlayerId}
               disabled={!connected}
+              collapsibleMobile
               onSendMessage={handleSendMessage}
             />
           </aside>
