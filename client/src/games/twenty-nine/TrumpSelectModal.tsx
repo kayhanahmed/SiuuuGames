@@ -15,7 +15,7 @@ export function TrumpSelectModal({ view, onAction }: TrumpSelectModalProps) {
 
   if (!isBidder) {
     return (
-      <div className="salon-glass inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs text-slate-200">
+      <div className="salon-modal inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs text-slate-200">
         <span className="h-2 w-2 animate-pulse rounded-full bg-[#d4af37]" />
         <b className="text-white">{bidder?.nickname ?? 'Bidder'}</b> is choosing trump / mode…
       </div>
@@ -23,7 +23,7 @@ export function TrumpSelectModal({ view, onAction }: TrumpSelectModalProps) {
   }
 
   return (
-    <div className="salon-glass w-full max-w-sm rounded-3xl p-4 text-center">
+    <div className="salon-modal w-full max-w-sm rounded-3xl p-4 text-center">
       <div className="text-[11px] font-semibold tracking-[0.22em] text-[#d4af37] uppercase">
         Choose Trump / Mode
       </div>

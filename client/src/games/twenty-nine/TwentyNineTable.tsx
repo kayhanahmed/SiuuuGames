@@ -15,6 +15,7 @@ import {
 } from '@siuuugames/shared';
 import {
   ArrowLeft,
+  ArrowLeftRight,
   BellRing,
   Bot,
   Check,
@@ -26,6 +27,7 @@ import {
   LogOut,
   MessageSquare,
   Smile,
+  Sparkles,
   Wifi,
   WifiOff,
   X,
@@ -52,6 +54,7 @@ import { ScoreHud } from './ScoreHud';
 import { TrumpCardSlot } from './TrumpCardSlot';
 import { TrumpSelectModal } from './TrumpSelectModal';
 import {
+  SUIT_META,
   getRelativePosition,
   isCardInList,
   seatAtPosition,
@@ -276,8 +279,26 @@ export function TwentyNineTable({
   const [nudgeCooldownSec, setNudgeCooldownSec] = useState(0);
   const [nudgeToast, setNudgeToast] = useState<string | null>(null);
   const [botToast, setBotToast] = useState<{ text: string; isBot: boolean } | null>(null);
+  const [revealPopup, setRevealPopup] = useState<{
+    suit: TwentyNinePlayerView['trump']['revealedSuit'];
+    isReverse: boolean;
+    marriage: {
+      holderName: string;
+      isBiddingTeam: boolean;
+      adjustment: -4 | 4;
+      oldTarget: number | null;
+      newTarget: number;
+    } | null;
+  } | null>(null);
   const [graceTickNow, setGraceTickNow] = useState(() => Date.now());
   const [turnPillShaking, setTurnPillShaking] = useState(false);
+
+  // Auto-dismiss Marriage / Reverse reveal popup after 4.8s
+  useEffect(() => {
+    if (!revealPopup) return;
+    const timer = window.setTimeout(() => setRevealPopup(null), 4800);
+    return () => window.clearTimeout(timer);
+  }, [revealPopup]);
 
   const logEndRef = useRef<HTMLDivElement | null>(null);
   const prevTrickMetaRef = useRef({
@@ -332,13 +353,34 @@ export function TwentyNineTable({
       }
 
       // Trump revealed
-      if (view.trump.revealed && !prev.trumpRevealed) {
+      const justRevealed = view.trump.revealed && !prev.trumpRevealed;
+      const justGotPair = view.trump.pairBonus !== null && !prev.hasPairBonus;
+      if (justRevealed) {
         playTrumpReveal();
       }
 
-      // Automatic Pair bonus detected
-      if (view.trump.pairBonus !== null && !prev.hasPairBonus) {
+      // Automatic Pair / Marriage bonus detected
+      if (justGotPair) {
         pendingTimers.push(window.setTimeout(() => playPairBonus(), 180));
+      }
+
+      // Show dedicated popup when Marriage (-4 / +4) and/or Reverse is revealed with trump
+      if ((justRevealed && (view.isReverse || view.trump.pairBonus !== null)) || (justGotPair && !justRevealed)) {
+        const pb = view.trump.pairBonus;
+        const holder = pb ? view.players.find((p) => p.seat === pb.seat) : null;
+        setRevealPopup({
+          suit: view.trump.revealedSuit,
+          isReverse: view.isReverse,
+          marriage: pb
+            ? {
+                holderName: holder?.nickname ?? `Seat ${pb.seat}`,
+                isBiddingTeam: pb.adjustment < 0,
+                adjustment: pb.adjustment,
+                oldTarget: view.bidAmount,
+                newTarget: pb.newTarget,
+              }
+            : null,
+        });
       }
 
       // Trick won
@@ -643,26 +685,115 @@ export function TwentyNineTable({
         </div>
       )}
 
-      {/* Top bar */}
-      <header className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs">
+      {/* Marriage & Reverse Trump-Reveal Popup */}
+      {revealPopup && (
+        <div
+          role="status"
+          aria-live="assertive"
+          onClick={() => setRevealPopup(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-[2px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="salon-modal relative w-full max-w-xs rounded-3xl p-5 text-center shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setRevealPopup(null)}
+              aria-label="Dismiss notice"
+              className="absolute top-3 right-3 inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-300 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+
+            {revealPopup.suit && (
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#d4af37]/40 bg-[#d4af37]/10 px-3 py-1 text-xs font-bold text-[#f3e3a1]">
+                <span className={SUIT_META[revealPopup.suit].textClass}>
+                  {SUIT_META[revealPopup.suit].symbol}
+                </span>
+                <span>{SUIT_META[revealPopup.suit].label} Trump Revealed</span>
+              </div>
+            )}
+
+            {revealPopup.isReverse && (
+              <div className="mt-2 rounded-2xl border border-[#d4af37]/60 bg-[#d4af37]/12 px-3.5 py-3">
+                <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold tracking-wide text-[#f3e3a1]">
+                  <ArrowLeftRight className="h-4 w-4 text-[#d4af37]" />
+                  <span>REVERSE ACTIVE</span>
+                </div>
+                <p className="mt-1 text-xs text-slate-200">
+                  <b className="text-white">7 is highest, J is lowest</b> for the rest of this round.
+                </p>
+              </div>
+            )}
+
+            {revealPopup.marriage && (
+              <div
+                className={`mt-2.5 rounded-2xl border px-3.5 py-3 ${
+                  revealPopup.marriage.isBiddingTeam
+                    ? 'border-emerald-400/55 bg-emerald-500/12'
+                    : 'border-amber-400/60 bg-amber-500/12'
+                }`}
+              >
+                <div className="flex items-center justify-center gap-1.5 text-sm font-extrabold tracking-wide text-[#f3e3a1]">
+                  <Sparkles className="h-4 w-4 text-[#d4af37]" />
+                  <span>ROYAL MARRIAGE (K + Q)</span>
+                </div>
+                <p className="mt-1 text-xs text-slate-100">
+                  <b className="text-white">{revealPopup.marriage.holderName}</b>{' '}
+                  ({revealPopup.marriage.isBiddingTeam ? 'Trump Setter Team' : 'Opponent Team'})
+                </p>
+                <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#d4af37]/60 bg-black/40 px-3 py-1 text-xs font-extrabold">
+                  <span
+                    className={
+                      revealPopup.marriage.isBiddingTeam ? 'text-emerald-300' : 'text-amber-300'
+                    }
+                  >
+                    {revealPopup.marriage.adjustment > 0 ? '+4 Call' : '−4 Call'}
+                  </span>
+                  <span className="text-slate-400">·</span>
+                  <span className="text-white">
+                    Target{' '}
+                    {revealPopup.marriage.oldTarget !== null
+                      ? `${revealPopup.marriage.oldTarget} → ${revealPopup.marriage.newTarget}`
+                      : revealPopup.marriage.newTarget}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setRevealPopup(null)}
+              className="mt-4 w-full rounded-xl bg-gradient-to-b from-[#f3e3a1] via-[#d4af37] to-[#9a7420] py-2 text-xs font-extrabold tracking-wide text-[#1a1405] shadow active:scale-[0.98]"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Top bar (streamlined on mobile to maximize table space) */}
+      <header className="flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1.5 text-xs sm:gap-2">
           <span className="font-extrabold tracking-tight text-white">
             Siuuu<span className="text-[#d4af37]">Games</span>
           </span>
           <span className="hidden max-w-[160px] truncate font-semibold text-[#f3e3a1]/90 md:inline">
             {room.roomName}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono font-bold tracking-widest text-slate-200">
+          <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] font-bold tracking-widest text-slate-200">
             {room.hasPassword && <Lock className="h-2.5 w-2.5 text-[#d4af37]" />}
             {room.code}
           </span>
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+            title={connected ? 'Live' : 'Reconnecting…'}
+            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold sm:px-2 ${
               connected ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
             }`}
           >
             {connected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-            {connected ? 'Live' : 'Reconnecting…'}
+            <span className="hidden sm:inline">{connected ? 'Live' : 'Reconnecting…'}</span>
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -968,7 +1099,7 @@ export function TwentyNineTable({
       </div>
 
       {/* Hand dock */}
-      <div className="flex min-h-[96px] items-end justify-center pb-1.5 sm:min-h-[124px] sm:pb-2">
+      <div className="flex min-h-[104px] items-end justify-center pb-1.5 sm:min-h-[124px] sm:pb-2">
         {isSpectator ? (
           <div className="salon-glass rounded-full px-4 py-2 text-xs text-slate-300">You are spectating this table.</div>
         ) : hasFolded ? (
@@ -985,7 +1116,7 @@ export function TwentyNineTable({
               return (
                 <div
                   key={`${card.suit}-${card.rank}`}
-                  className={`hand-slot ${index === 0 ? '' : '-ml-[16px] sm:-ml-5'}`}
+                  className={`hand-slot ${index === 0 ? '' : '-ml-[17px] sm:-ml-5'}`}
                   style={{
                     transform: `rotate(${offset * 2.2}deg) translateY(${Math.abs(offset) * 1.8}px)`,
                     transformOrigin: 'bottom center',

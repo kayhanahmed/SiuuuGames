@@ -85,40 +85,53 @@ export function ScoreHud({ view }: ScoreHudProps) {
   }
 
   return (
-    <div className="salon-glass flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl px-3 py-2 text-xs text-slate-200">
-      {/* Prominent Live Ongoing Round Score (separate from Chaka match score) */}
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="salon-glass flex items-center justify-between gap-2 rounded-2xl px-2.5 py-1.5 text-xs text-slate-200 sm:flex-wrap sm:gap-x-4 sm:gap-y-2 sm:px-3 sm:py-2">
+      {/* Clean, prominent Live Ongoing Round Score */}
+      <div className="flex items-center gap-1.5 sm:flex-wrap sm:gap-2">
         <div
-          className={`flex items-center gap-2 rounded-full border border-[#d4af37]/45 bg-black/35 px-3 py-1 transition ${
+          className={`flex items-center gap-1.5 rounded-full border border-[#d4af37]/45 bg-black/35 px-2.5 py-0.5 transition sm:gap-2 sm:px-3 sm:py-1 ${
             flashWe ? 'score-flash border-[#f3e3a1]' : ''
           }`}
         >
           <span className="text-[10px] font-bold tracking-wider text-emerald-300 uppercase">We</span>
           <span className="text-sm font-extrabold text-white">{wePts}</span>
-          <span className="text-[10px] text-slate-400">pts</span>
+          <span className="hidden text-[10px] text-slate-400 sm:inline">pts</span>
         </div>
 
         <span className="text-slate-500">·</span>
 
         <div
-          className={`flex items-center gap-2 rounded-full border border-white/15 bg-black/35 px-3 py-1 transition ${
+          className={`flex items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-2.5 py-0.5 transition sm:gap-2 sm:px-3 sm:py-1 ${
             flashThey ? 'score-flash border-sky-300' : ''
           }`}
         >
           <span className="text-[10px] font-bold tracking-wider text-sky-300 uppercase">They</span>
           <span className="text-sm font-extrabold text-white">{theyPts}</span>
-          <span className="text-[10px] text-slate-400">pts</span>
+          <span className="hidden text-[10px] text-slate-400 sm:inline">pts</span>
         </div>
 
         {effectiveTarget !== null && !singleHand && (
-          <span className="rounded-full border border-[#d4af37]/40 bg-[#d4af37]/10 px-2.5 py-1 text-[11px] font-bold text-[#f3e3a1]">
-            Target: {effectiveTarget}
+          <span className="rounded-full border border-[#d4af37]/40 bg-[#d4af37]/10 px-2 py-0.5 text-[11px] font-bold text-[#f3e3a1] sm:px-2.5 sm:py-1">
+            Call {effectiveTarget}
+          </span>
+        )}
+
+        {trump.pairBonus && (
+          <span className="inline-flex items-center gap-0.5 rounded-full border border-[#d4af37]/70 bg-[#d4af37]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#f3e3a1] sm:hidden">
+            <Sparkles className="h-2.5 w-2.5" />
+            {trump.pairBonus.adjustment > 0 ? '+4' : '-4'}
+          </span>
+        )}
+
+        {view.isReverse && (
+          <span className="rounded-full border border-[#d4af37]/80 bg-[#d4af37]/20 px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-wider text-[#f3e3a1] sm:hidden">
+            REV
           </span>
         )}
       </div>
 
-      {/* Round / Bid / Stake */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {/* Round / Bid / Stake — desktop & tablet detail */}
+      <div className="hidden flex-wrap items-center gap-x-3 gap-y-1 sm:flex">
         <span>
           Round <b className="text-white">{view.roundNumber}</b>
         </span>
@@ -129,7 +142,7 @@ export function ScoreHud({ view }: ScoreHudProps) {
             {trump.pairBonus && (
               <span className="inline-flex items-center gap-0.5 rounded-full border border-[#d4af37]/70 bg-[#d4af37]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#f3e3a1]">
                 <Sparkles className="h-3 w-3" />
-                Pair {trump.pairBonus.adjustment > 0 ? '+4' : '-4'}
+                Marriage {trump.pairBonus.adjustment > 0 ? '+4' : '-4'}
               </span>
             )}
           </span>
@@ -144,13 +157,13 @@ export function ScoreHud({ view }: ScoreHudProps) {
         )}
       </div>
 
-      {/* Tricks & Trump */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span>
+      {/* Tricks, Trump (desktop) & Mute (always) */}
+      <div className="flex items-center gap-2 sm:flex-wrap sm:gap-x-3 sm:gap-y-1">
+        <span className="hidden sm:inline">
           Tricks <b className="text-emerald-300">We {weTricks}</b> · <b className="text-sky-300">They {theyTricks}</b>{' '}
           <span className="text-slate-400">({view.completedTricksCount}/8)</span>
         </span>
-        <span className="inline-flex items-center gap-1">
+        <span className="hidden items-center gap-1 sm:inline-flex">
           Trump: {trumpBadge}
         </span>
         <button

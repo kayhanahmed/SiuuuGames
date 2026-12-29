@@ -17,7 +17,7 @@ export function BiddingPanel({ view, onAction }: BiddingPanelProps) {
   for (let n = start; n <= MAX_BID_VALUE; n += 1) amounts.push(n);
 
   return (
-    <div className="salon-glass w-full max-w-sm rounded-2xl p-4 text-center">
+    <div className="salon-modal w-full max-w-sm rounded-2xl p-4 text-center">
       <div className="text-[11px] font-semibold tracking-[0.2em] text-[#d4af37] uppercase">Bidding</div>
       <div className="mt-2 text-sm text-slate-200">
         {bidding.highestBid === null ? (

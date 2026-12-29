@@ -22,8 +22,8 @@ interface PlayingCardProps {
 const SIZE_CLASSES: Record<CardSize, { box: string; index: string; pip: string }> = {
   xs: { box: 'h-10 w-7 rounded-[5px]', index: 'text-[8px]', pip: 'text-sm' },
   sm: { box: 'h-13 w-9 rounded-md', index: 'text-[8.5px]', pip: 'text-base' },
-  md: { box: 'h-[66px] w-[46px] rounded-md sm:h-24 sm:w-16 sm:rounded-lg', index: 'text-[9.5px] sm:text-xs', pip: 'text-2xl sm:text-3xl' },
-  lg: { box: 'h-[78px] w-[53px] rounded-lg sm:h-28 sm:w-20', index: 'text-[10.5px] sm:text-sm', pip: 'text-3xl sm:text-4xl' },
+  md: { box: 'h-[72px] w-[50px] rounded-lg sm:h-24 sm:w-16 sm:rounded-lg', index: 'text-[10px] sm:text-xs', pip: 'text-2xl sm:text-3xl' },
+  lg: { box: 'h-[86px] w-[59px] rounded-lg sm:h-28 sm:w-20 sm:rounded-xl', index: 'text-[11px] sm:text-sm', pip: 'text-3xl sm:text-4xl' },
   // Sized by the --cw / --ch CSS variables of the surrounding `.fan` container
   fan: { box: 'h-[var(--ch)] w-[var(--cw)] rounded-[5px] sm:rounded-lg', index: 'text-[8px]', pip: 'text-lg' },
 };
@@ -73,49 +73,49 @@ function SuitGlyph({
   return <path d={path} fill={fill} transform={`translate(${x} ${y}) scale(${scale} ${sy})`} />;
 }
 
-// Traditional mirrored multi-pip coordinates in a 100x140 card viewBox
+// Clean, symmetric, inset pip coordinates inside the safe center zone (never collides with corner indices)
 const PIP_LAYOUTS: Record<'7' | '8' | '9' | '10', Array<[number, number, boolean]>> = {
   '7': [
-    [33, 30, false],
-    [67, 30, false],
-    [50, 49, false],
-    [33, 70, false],
-    [67, 70, false],
-    [33, 110, true],
-    [67, 110, true],
+    [36, 36, false],
+    [64, 36, false],
+    [50, 53, false],
+    [36, 70, false],
+    [64, 70, false],
+    [36, 104, true],
+    [64, 104, true],
   ],
   '8': [
-    [33, 28, false],
-    [67, 28, false],
-    [50, 49, false],
-    [33, 70, false],
-    [67, 70, false],
-    [50, 91, true],
-    [33, 112, true],
-    [67, 112, true],
+    [36, 35, false],
+    [64, 35, false],
+    [50, 52, false],
+    [36, 70, false],
+    [64, 70, false],
+    [50, 88, true],
+    [36, 105, true],
+    [64, 105, true],
   ],
   '9': [
-    [33, 26, false],
-    [67, 26, false],
-    [33, 55, false],
-    [67, 55, false],
+    [36, 34, false],
+    [64, 34, false],
+    [36, 56, false],
+    [64, 56, false],
     [50, 70, false],
-    [33, 85, true],
-    [67, 85, true],
-    [33, 114, true],
-    [67, 114, true],
+    [36, 84, true],
+    [64, 84, true],
+    [36, 106, true],
+    [64, 106, true],
   ],
   '10': [
-    [33, 26, false],
-    [67, 26, false],
-    [50, 43, false],
-    [33, 57, false],
-    [67, 57, false],
-    [33, 83, true],
-    [67, 83, true],
-    [50, 97, true],
-    [33, 114, true],
-    [67, 114, true],
+    [36, 34, false],
+    [64, 34, false],
+    [50, 46, false],
+    [36, 59, false],
+    [64, 59, false],
+    [36, 81, true],
+    [64, 81, true],
+    [50, 94, true],
+    [36, 106, true],
+    [64, 106, true],
   ],
 };
 
@@ -124,99 +124,100 @@ function CourtArtwork({ rank, suit, color }: { rank: 'J' | 'Q' | 'K'; suit: Suit
   const darkGold = '#8a6818';
   return (
     <g>
-      {/* Ornate gold-trimmed inner court frame */}
+      {/* Symmetric double-lined royal inner frame inset cleanly away from corner indices */}
       <rect
-        x="19"
-        y="20"
-        width="62"
-        height="100"
-        rx="4"
+        x="21"
+        y="24"
+        width="58"
+        height="92"
+        rx="5"
         fill="rgba(212, 175, 55, 0.08)"
         stroke={gold}
-        strokeWidth="1.6"
+        strokeWidth="1.4"
       />
       <rect
-        x="22.5"
-        y="23.5"
-        width="55"
-        height="93"
-        rx="2.5"
+        x="24.5"
+        y="27.5"
+        width="51"
+        height="85"
+        rx="3"
         fill="none"
-        stroke="rgba(138, 104, 24, 0.45)"
-        strokeWidth="0.9"
+        stroke="rgba(138, 104, 24, 0.4)"
+        strokeWidth="0.8"
       />
-      {/* Corner suit pips inside the frame */}
-      <SuitGlyph suit={suit} x={30} y={32} scale={0.46} fill={color} />
-      <SuitGlyph suit={suit} x={70} y={108} scale={0.46} flip fill={color} />
-      {/* Subtle diagonal sash */}
-      <line x1="22" y1="70" x2="78" y2="70" stroke="rgba(212,175,55,0.45)" strokeWidth="0.9" />
+      {/* Symmetric top & bottom center diamond accents */}
+      <path d="M50 25 L53 28 L50 31 L47 28 Z" fill={gold} />
+      <path d="M50 109 L53 112 L50 115 L47 112 Z" fill={gold} />
+      {/* Subtle horizontal center line */}
+      <line x1="25" y1="70" x2="75" y2="70" stroke="rgba(212,175,55,0.32)" strokeWidth="0.8" />
 
       {rank === 'J' && (
         <g transform="translate(50 70)">
-          {/* Crossed halberd behind shield */}
-          <line x1="-18" y1="22" x2="18" y2="-22" stroke={darkGold} strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M12 -24 L22 -24 L19 -13 C16 -14 14 -16 12 -24 Z" fill={gold} stroke={darkGold} strokeWidth="0.8" />
-          {/* Heraldic shield */}
+          {/* Symmetric twin crossed spears behind heraldic shield */}
+          <line x1="-16" y1="20" x2="16" y2="-20" stroke={darkGold} strokeWidth="2" strokeLinecap="round" />
+          <line x1="16" y1="20" x2="-16" y2="-20" stroke={darkGold} strokeWidth="2" strokeLinecap="round" />
+          <path d="M12 -22 L19 -22 L17 -14 Z" fill={gold} stroke={darkGold} strokeWidth="0.7" />
+          <path d="M-12 -22 L-19 -22 L-17 -14 Z" fill={gold} stroke={darkGold} strokeWidth="0.7" />
+          {/* Centered symmetric heraldic shield */}
           <path
-            d="M0 -18 L15 -12 L15 2 C15 12 7 19 0 22 C-7 19 -15 12 -15 2 L-15 -12 Z"
+            d="M0 -18 L15 -12 L15 2 C15 12 7 18 0 21 C-7 18 -15 12 -15 2 L-15 -12 Z"
             fill="#faf4e6"
             stroke={color}
-            strokeWidth="2.2"
+            strokeWidth="2"
           />
           <path
-            d="M0 -13 L10.5 -9 L10.5 1.5 C10.5 9 5 14 0 16.5 C-5 14 -10.5 9 -10.5 1.5 L-10.5 -9 Z"
+            d="M0 -13 L10.5 -8.5 L10.5 1.5 C10.5 8.5 5 13.5 0 16 C-5 13.5 -10.5 8.5 -10.5 1.5 L-10.5 -8.5 Z"
             fill="none"
             stroke={gold}
-            strokeWidth="1.2"
+            strokeWidth="1.1"
           />
-          <SuitGlyph suit={suit} x={0} y={2} scale={0.7} fill={color} />
+          <SuitGlyph suit={suit} x={0} y={1.5} scale={0.74} fill={color} />
         </g>
       )}
 
       {rank === 'Q' && (
         <g transform="translate(50 70)">
-          {/* Subtle halo */}
-          <circle cx="0" cy="-2" r="22" fill="rgba(212,175,55,0.12)" stroke={gold} strokeWidth="1" />
-          {/* Royal tiara / crown */}
+          {/* Symmetric halo medallion */}
+          <circle cx="0" cy="0" r="22" fill="rgba(212,175,55,0.1)" stroke={gold} strokeWidth="1" />
+          {/* Symmetric royal tiara */}
           <path
-            d="M-16 6 L-18 -8 L-9 -1 L0 -15 L9 -1 L18 -8 L16 6 Z"
+            d="M-15 -2 L-17 -14 L-8 -8 L0 -20 L8 -8 L17 -14 L15 -2 Z"
             fill={gold}
             stroke={darkGold}
-            strokeWidth="1.2"
+            strokeWidth="1.1"
             strokeLinejoin="round"
           />
-          <circle cx="-18" cy="-9" r="2" fill={color} />
-          <circle cx="0" cy="-16.5" r="2.5" fill={color} />
-          <circle cx="18" cy="-9" r="2" fill={color} />
-          <rect x="-17" y="6" width="34" height="4.5" rx="1.5" fill={color} />
-          {/* Rose medallion below crown */}
-          <circle cx="0" cy="20" r="8.5" fill="#faf4e6" stroke={gold} strokeWidth="1.4" />
-          <SuitGlyph suit={suit} x={0} y={20} scale={0.44} fill={color} />
+          <circle cx="-17" cy="-15.5" r="1.9" fill={color} />
+          <circle cx="0" cy="-21.5" r="2.2" fill={color} />
+          <circle cx="17" cy="-15.5" r="1.9" fill={color} />
+          <rect x="-16" y="-2" width="32" height="4" rx="1.5" fill={color} />
+          {/* Symmetric suit medallion below crown */}
+          <circle cx="0" cy="14" r="10.5" fill="#faf4e6" stroke={gold} strokeWidth="1.3" />
+          <SuitGlyph suit={suit} x={0} y={14} scale={0.58} fill={color} />
         </g>
       )}
 
       {rank === 'K' && (
         <g transform="translate(50 70)">
-          {/* Crossed scepters */}
-          <line x1="-18" y1="22" x2="18" y2="-20" stroke={darkGold} strokeWidth="2.2" strokeLinecap="round" />
-          <line x1="18" y1="22" x2="-18" y2="-20" stroke={darkGold} strokeWidth="2.2" strokeLinecap="round" />
-          <circle cx="-18" cy="-20" r="2.6" fill={gold} stroke={darkGold} strokeWidth="0.9" />
-          <circle cx="18" cy="-20" r="2.6" fill={gold} stroke={darkGold} strokeWidth="0.9" />
-          {/* Sovereign crown */}
+          {/* Symmetric crossed scepters */}
+          <line x1="-17" y1="21" x2="17" y2="-19" stroke={darkGold} strokeWidth="2" strokeLinecap="round" />
+          <line x1="17" y1="21" x2="-17" y2="-19" stroke={darkGold} strokeWidth="2" strokeLinecap="round" />
+          <circle cx="-17" cy="-19" r="2.4" fill={gold} stroke={darkGold} strokeWidth="0.8" />
+          <circle cx="17" cy="-19" r="2.4" fill={gold} stroke={darkGold} strokeWidth="0.8" />
+          {/* Symmetric sovereign crown */}
           <path
-            d="M-18 8 L-20 -7 L-10 -1 L0 -16 L10 -1 L20 -7 L18 8 Z"
+            d="M-16 0 L-18 -13 L-9 -7 L0 -19 L9 -7 L18 -13 L16 0 Z"
             fill={gold}
             stroke={darkGold}
-            strokeWidth="1.3"
+            strokeWidth="1.2"
             strokeLinejoin="round"
           />
-          <path d="M0 -24 L0 -16 M-3.5 -20.5 L3.5 -20.5" stroke={color} strokeWidth="2.2" strokeLinecap="round" />
-          <rect x="-19" y="8" width="38" height="5" rx="1.5" fill={color} />
-          {/* Royal jewel dots */}
-          <circle cx="-10" cy="10.5" r="1.4" fill="#f3e3a1" />
-          <circle cx="0" cy="10.5" r="1.4" fill="#f3e3a1" />
-          <circle cx="10" cy="10.5" r="1.4" fill="#f3e3a1" />
-          <SuitGlyph suit={suit} x={0} y={22} scale={0.5} fill={color} />
+          <path d="M0 -25.5 L0 -19 M-3 -22.5 L3 -22.5" stroke={color} strokeWidth="2" strokeLinecap="round" />
+          <rect x="-17" y="0" width="34" height="4.5" rx="1.5" fill={color} />
+          <circle cx="-9" cy="2.25" r="1.2" fill="#f3e3a1" />
+          <circle cx="0" cy="2.25" r="1.2" fill="#f3e3a1" />
+          <circle cx="9" cy="2.25" r="1.2" fill="#f3e3a1" />
+          <SuitGlyph suit={suit} x={0} y={16.5} scale={0.62} fill={color} />
         </g>
       )}
     </g>
@@ -229,11 +230,21 @@ function CardFaceArtwork({ rank, suit }: { rank: Rank; suit: Suit }) {
   if (rank === 'A') {
     return (
       <svg viewBox="0 0 100 140" className="h-full w-full" aria-hidden="true">
-        <circle cx="50" cy="70" r="31" fill="rgba(212,175,55,0.10)" stroke="#c89e2e" strokeWidth="1.6" />
-        <circle cx="50" cy="70" r="26" fill="none" stroke="#c89e2e" strokeWidth="0.8" strokeDasharray="2.5 2.5" />
-        <SuitGlyph suit={suit} x={50} y={70} scale={1.9} fill={color} />
-        <SuitGlyph suit={suit} x={50} y={32} scale={0.34} fill="#c89e2e" />
-        <SuitGlyph suit={suit} x={50} y={108} scale={0.34} flip fill="#c89e2e" />
+        <rect
+          x="21"
+          y="24"
+          width="58"
+          height="92"
+          rx="5"
+          fill="none"
+          stroke="rgba(200, 158, 46, 0.35)"
+          strokeWidth="1"
+        />
+        <circle cx="50" cy="70" r="25" fill="rgba(212,175,55,0.10)" stroke="#c89e2e" strokeWidth="1.5" />
+        <circle cx="50" cy="70" r="20.5" fill="none" stroke="#c89e2e" strokeWidth="0.75" strokeDasharray="2.5 2.5" />
+        <SuitGlyph suit={suit} x={50} y={70} scale={1.65} fill={color} />
+        <path d="M50 32 L53 35 L50 38 L47 35 Z" fill="#c89e2e" />
+        <path d="M50 102 L53 105 L50 108 L47 105 Z" fill="#c89e2e" />
       </svg>
     );
   }
@@ -249,8 +260,18 @@ function CardFaceArtwork({ rank, suit }: { rank: Rank; suit: Suit }) {
   const layout = PIP_LAYOUTS[rank];
   return (
     <svg viewBox="0 0 100 140" className="h-full w-full" aria-hidden="true">
+      <rect
+        x="21"
+        y="24"
+        width="58"
+        height="92"
+        rx="5"
+        fill="none"
+        stroke="rgba(200, 158, 46, 0.22)"
+        strokeWidth="0.9"
+      />
       {layout.map(([x, y, flip], idx) => (
-        <SuitGlyph key={idx} suit={suit} x={x} y={y} scale={0.82} flip={flip} fill={color} />
+        <SuitGlyph key={idx} suit={suit} x={x} y={y} scale={0.68} flip={flip} fill={color} />
       ))}
     </svg>
   );
@@ -296,13 +317,13 @@ export function PlayingCard({
         </div>
       )}
       <div
-        className={`absolute top-[3px] left-[4px] flex flex-col items-center leading-none font-extrabold ${sizing.index} ${meta.textClass}`}
+        className={`absolute top-[4px] left-[4.5px] flex flex-col items-center leading-none font-extrabold tracking-tighter ${sizing.index} ${meta.textClass}`}
       >
         <span>{card.rank}</span>
         <span className="-mt-[1px] text-[0.82em]">{meta.symbol}</span>
       </div>
       <div
-        className={`absolute right-[4px] bottom-[3px] flex rotate-180 flex-col items-center leading-none font-extrabold ${sizing.index} ${meta.textClass}`}
+        className={`absolute right-[4.5px] bottom-[4px] flex rotate-180 flex-col items-center leading-none font-extrabold tracking-tighter ${sizing.index} ${meta.textClass}`}
       >
         <span>{card.rank}</span>
         <span className="-mt-[1px] text-[0.82em]">{meta.symbol}</span>

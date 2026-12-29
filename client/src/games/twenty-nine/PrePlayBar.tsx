@@ -73,7 +73,7 @@ export function PrePlayBar({ view, onAction }: PrePlayBarProps) {
   const hasAnyCard = showDouble || showRedouble || showSingleHand;
 
   return (
-    <div className="salon-glass w-full max-w-[396px] rounded-3xl p-3 sm:p-4">
+    <div className="salon-modal w-full max-w-[396px] rounded-3xl p-3 sm:p-4">
       <div className="text-center">
         <div className="text-[11px] font-semibold tracking-[0.25em] text-[#d4af37] uppercase">Before Play</div>
         <p className="mt-0.5 text-xs text-slate-400">
