@@ -143,12 +143,12 @@ function Plaque({
 
       <div
         className={`salon-glass flex flex-col items-center gap-0.5 text-xs ${
-          compact ? 'max-w-[82px] rounded-2xl px-1.5 py-0.5 sm:max-w-[104px] sm:px-2 sm:py-1' : 'rounded-2xl px-2.5 py-1 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3 sm:py-1.5'
+          compact ? 'max-w-[92px] rounded-2xl px-2 py-1 sm:max-w-[106px]' : 'rounded-2xl px-3 py-1.5 sm:flex-row sm:gap-1.5 sm:rounded-full'
         } ${isTurn ? 'turn-pulse' : ''} ${botControlled ? 'border-cyan-300/60' : showGraceReconnecting ? 'border-amber-400/55' : ''}`}
       >
         <div className="flex items-center justify-center gap-1">
           {info.isBidder && <Crown className="h-3 w-3 shrink-0 text-[#d4af37] sm:h-3.5 sm:w-3.5" aria-label="Bidder" />}
-          <span className={`truncate font-semibold text-white ${compact ? 'max-w-[54px] text-[10.5px] sm:max-w-[72px] sm:text-xs' : 'max-w-[88px] text-[11px] sm:max-w-[96px] sm:text-xs'}`}>
+          <span className={`truncate font-semibold text-white ${compact ? 'max-w-[60px] text-[11px] sm:max-w-[72px] sm:text-xs' : 'max-w-[96px]'}`}>
             {info.nickname}
             {isSelf && <span className="ml-1 text-[10px] font-normal text-slate-400">(you)</span>}
           </span>
@@ -712,12 +712,12 @@ export function TwentyNineTable({
       <ScoreHud view={view} />
 
       {/* Table Stage — "We | Trump | They" Chaka & Trump cards rest directly ON the emerald felt */}
-      <div className="relative flex flex-1 flex-col items-center justify-center px-2.5 py-1 sm:px-4">
+      <div className="relative flex flex-1 flex-col items-center justify-center px-1 py-0.5 sm:px-3">
         <div className="table-stage">
           <div className="table-trim">
             <div className="table-felt">
               {/* Inlaid "We | Trump | They" Chaka Score & Trump Caddy ON the table felt */}
-              <div className="felt-chaka-tray absolute top-[18.5%] left-1/2 z-20 flex origin-top -translate-x-1/2 scale-[0.82] items-start gap-1.5 rounded-2xl px-2 py-1 sm:top-[11%] sm:left-[12%] sm:origin-top-left sm:translate-x-0 sm:scale-[0.8] sm:gap-2 sm:px-2.5 sm:py-1.5 lg:top-[11.5%] lg:left-[11.5%] lg:scale-[0.92]">
+              <div className="felt-chaka-tray absolute top-[21.5%] left-1/2 z-20 flex -translate-x-1/2 items-start gap-1.5 rounded-2xl px-2 py-1 sm:top-[11%] sm:left-[12.5%] sm:translate-x-0 sm:origin-top-left sm:scale-[0.84] sm:gap-2 sm:px-2.5 sm:py-1.5 lg:top-[12%] lg:left-[11.5%] lg:scale-100">
                 <ScoreCard
                   label="We"
                   team={weTeam}
@@ -864,7 +864,7 @@ export function TwentyNineTable({
 
               {/* Strictly centered trick play area + sweeping animation layer */}
               {showTrickArea && (
-                <div className="pointer-events-none absolute top-[58%] left-1/2 z-20 h-[140px] w-[144px] -translate-x-1/2 -translate-y-1/2 sm:top-1/2 sm:h-[190px] sm:w-[200px]">
+                <div className="pointer-events-none absolute top-[59.5%] left-1/2 z-20 h-[165px] w-[170px] -translate-x-1/2 -translate-y-1/2 sm:top-1/2 sm:h-[210px] sm:w-[220px]">
                   {/* Completed trick sweeping toward the winning player's seat */}
                   {sweepingTrick && (
                     <div
@@ -968,7 +968,7 @@ export function TwentyNineTable({
       </div>
 
       {/* Hand dock */}
-      <div className="flex min-h-[84px] items-end justify-center pb-1.5 sm:min-h-[114px] sm:pb-2">
+      <div className="flex min-h-[96px] items-end justify-center pb-1.5 sm:min-h-[124px] sm:pb-2">
         {isSpectator ? (
           <div className="salon-glass rounded-full px-4 py-2 text-xs text-slate-300">You are spectating this table.</div>
         ) : hasFolded ? (
@@ -976,7 +976,7 @@ export function TwentyNineTable({
             Your hand is folded — your partner is playing Single Hand.
           </div>
         ) : (
-          <div className="flex items-end justify-center px-1.5 sm:px-2">
+          <div className="flex items-end justify-center px-1 sm:px-2">
             {sortedHand.map((card, index) => {
               const mid = (sortedHand.length - 1) / 2;
               const offset = index - mid;
@@ -985,7 +985,7 @@ export function TwentyNineTable({
               return (
                 <div
                   key={`${card.suit}-${card.rank}`}
-                  className={`hand-slot ${index === 0 ? '' : '-ml-[13px] sm:-ml-4'}`}
+                  className={`hand-slot ${index === 0 ? '' : '-ml-[16px] sm:-ml-5'}`}
                   style={{
                     transform: `rotate(${offset * 2.2}deg) translateY(${Math.abs(offset) * 1.8}px)`,
                     transformOrigin: 'bottom center',
