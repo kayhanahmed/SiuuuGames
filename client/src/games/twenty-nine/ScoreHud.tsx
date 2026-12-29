@@ -1,7 +1,8 @@
 import type { TwentyNinePlayerView } from '@siuuugames/shared';
 import { Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { PlayingCard } from './PlayingCard';
-import { SUIT_META, cardLabel } from './cardUtils';
+import { SUIT_META } from './cardUtils';
 
 interface ScoreHudProps {
   view: TwentyNinePlayerView;
@@ -15,30 +16,52 @@ function stakeLabel(view: TwentyNinePlayerView): string {
 }
 
 export function ScoreHud({ view }: ScoreHudProps) {
-  const { matchScores, myTeam, trump, bidAmount, effectiveTarget, bidderSeat } = view;
+  const { trump, bidAmount, effectiveTarget, bidderSeat } = view;
   const singleHand = view.prePlay.singleHandSeat !== null;
   const bidder = bidderSeat !== null ? view.players.find((p) => p.seat === bidderSeat) : null;
 
-  const teamPill = (team: 'A' | 'B') => (
-    <div
-      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
-        team === 'A'
-          ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200'
-          : 'border-sky-400/40 bg-sky-400/10 text-sky-200'
-      } ${myTeam === team ? 'ring-1 ring-[#d4af37]/70' : ''}`}
-    >
-      <span>Team {team}</span>
-      <span className="text-sm font-bold text-white">{matchScores[team] > 0 ? `+${matchScores[team]}` : matchScores[team]}</span>
-    </div>
-  );
+  const weTeam = view.myTeam ?? 'A';
+  const theyTeam = weTeam === 'A' ? 'B' : 'A';
+  const wePts = view.roundPoints[weTeam];
+  const theyPts = view.roundPoints[theyTeam];
+  const weTricks = view.tricksWon[weTeam];
+  const theyTricks = view.tricksWon[theyTeam];
+
+  const [flashWe, setFlashWe] = useState(false);
+  const [flashThey, setFlashThey] = useState(false);
+  const prevPtsRef = useRef({ we: wePts, they: theyPts, round: view.roundNumber });
+
+  useEffect(() => {
+    const prev = prevPtsRef.current;
+    if (prev.round !== view.roundNumber) {
+      prevPtsRef.current = { we: wePts, they: theyPts, round: view.roundNumber };
+      return;
+    }
+
+    let timerWe: number | undefined;
+    let timerThey: number | undefined;
+
+    if (wePts > prev.we) {
+      setFlashWe(true);
+      timerWe = window.setTimeout(() => setFlashWe(false), 750);
+    }
+    if (theyPts > prev.they) {
+      setFlashThey(true);
+      timerThey = window.setTimeout(() => setFlashThey(false), 750);
+    }
+
+    prevPtsRef.current = { we: wePts, they: theyPts, round: view.roundNumber };
+    return () => {
+      if (timerWe) window.clearTimeout(timerWe);
+      if (timerThey) window.clearTimeout(timerThey);
+    };
+  }, [wePts, theyPts, view.roundNumber]);
 
   let trumpBadge;
   if (view.phase === 'BIDDING' || view.phase === 'DEAL_1' || bidderSeat === null) {
     trumpBadge = <span className="text-slate-400">—</span>;
   } else if (singleHand) {
     trumpBadge = <span className="text-[#e9d58a]">No Trump (Solo)</span>;
-  } else if (trump.mode === 'REVERSE') {
-    trumpBadge = <span className="font-bold text-amber-200">Reverse · No Trump</span>;
   } else if (trump.mode === 'JOKER') {
     trumpBadge = <span className="font-bold text-violet-200">Joker · No Trump</span>;
   } else if (trump.revealed && trump.revealedSuit) {
@@ -49,15 +72,8 @@ export function ScoreHud({ view }: ScoreHudProps) {
         {meta.label}
       </span>
     );
-  } else if (trump.privateSuit) {
-    const meta = SUIT_META[trump.privateSuit];
-    trumpBadge = (
-      <span className="inline-flex items-center gap-1 rounded border border-[#d4af37]/60 bg-[#d4af37]/10 px-1.5 py-0.5 text-[#f3e3a1]">
-        Peek: <span className="font-bold">{meta.symbol} {meta.label}</span>
-        {trump.privateSeventhCard && <span className="text-[10px]">(7th: {cardLabel(trump.privateSeventhCard)})</span>}
-      </span>
-    );
   } else {
+    // Strictly hidden for ALL players (no private peek)
     trumpBadge = (
       <span className="inline-flex items-center gap-1.5 text-slate-300">
         <PlayingCard faceDown size="xs" className="!h-6 !w-4" />
@@ -68,12 +84,38 @@ export function ScoreHud({ view }: ScoreHudProps) {
 
   return (
     <div className="salon-glass flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl px-3 py-2 text-xs text-slate-200">
+      {/* Prominent Live Ongoing Round Score (separate from Chaka match score) */}
       <div className="flex flex-wrap items-center gap-2">
-        {teamPill('A')}
-        <span className="text-[10px] text-slate-500">first to ±6</span>
-        {teamPill('B')}
+        <div
+          className={`flex items-center gap-2 rounded-full border border-[#d4af37]/45 bg-black/35 px-3 py-1 transition ${
+            flashWe ? 'score-flash border-[#f3e3a1]' : ''
+          }`}
+        >
+          <span className="text-[10px] font-bold tracking-wider text-emerald-300 uppercase">We</span>
+          <span className="text-sm font-extrabold text-white">{wePts}</span>
+          <span className="text-[10px] text-slate-400">pts</span>
+        </div>
+
+        <span className="text-slate-500">·</span>
+
+        <div
+          className={`flex items-center gap-2 rounded-full border border-white/15 bg-black/35 px-3 py-1 transition ${
+            flashThey ? 'score-flash border-sky-300' : ''
+          }`}
+        >
+          <span className="text-[10px] font-bold tracking-wider text-sky-300 uppercase">They</span>
+          <span className="text-sm font-extrabold text-white">{theyPts}</span>
+          <span className="text-[10px] text-slate-400">pts</span>
+        </div>
+
+        {effectiveTarget !== null && !singleHand && (
+          <span className="rounded-full border border-[#d4af37]/40 bg-[#d4af37]/10 px-2.5 py-1 text-[11px] font-bold text-[#f3e3a1]">
+            Target: {effectiveTarget}
+          </span>
+        )}
       </div>
 
+      {/* Round / Bid / Stake */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>
           Round <b className="text-white">{view.roundNumber}</b>
@@ -82,11 +124,6 @@ export function ScoreHud({ view }: ScoreHudProps) {
           <span className="inline-flex items-center gap-1.5">
             Bid <b className="text-white">{bidAmount}</b>
             {bidder && <span className="text-slate-400">({bidder.nickname})</span>}
-            {effectiveTarget !== null && effectiveTarget !== bidAmount && (
-              <span>
-                → Target <b className="text-[#f3e3a1]">{effectiveTarget}</b>
-              </span>
-            )}
             {trump.pairBonus && (
               <span className="inline-flex items-center gap-0.5 rounded-full border border-[#d4af37]/70 bg-[#d4af37]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#f3e3a1]">
                 <Sparkles className="h-3 w-3" />
@@ -100,17 +137,16 @@ export function ScoreHud({ view }: ScoreHudProps) {
         </span>
         {view.isReverse && (
           <span className="turn-pulse rounded-full border border-[#d4af37] bg-[#d4af37]/20 px-2 py-0.5 text-[10px] font-extrabold tracking-widest text-[#f3e3a1]">
-            REVERSE
+            REVERSE (7 &gt; J)
           </span>
         )}
       </div>
 
+      {/* Tricks & Trump */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span>
-          Pts <b className="text-emerald-300">A {view.roundPoints.A}</b> · <b className="text-sky-300">B {view.roundPoints.B}</b>
-        </span>
-        <span>
-          Tricks <b className="text-emerald-300">{view.tricksWon.A}</b>–<b className="text-sky-300">{view.tricksWon.B}</b>
+          Tricks <b className="text-emerald-300">We {weTricks}</b> · <b className="text-sky-300">They {theyTricks}</b>{' '}
+          <span className="text-slate-400">({view.completedTricksCount}/8)</span>
         </span>
         <span className="inline-flex items-center gap-1">
           Trump: {trumpBadge}

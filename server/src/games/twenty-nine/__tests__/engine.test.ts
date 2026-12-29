@@ -93,9 +93,8 @@ function quickBidWin(
   winnerSeat: SeatIndex,
   amount: number,
   trump:
-    | { type: 'SELECT_TRUMP'; suit: Suit }
-    | { type: 'SELECT_SEVENTH_CARD' }
-    | { type: 'SELECT_REVERSE' }
+    | { type: 'SELECT_TRUMP'; suit: Suit; reverse?: boolean }
+    | { type: 'SELECT_SEVENTH_CARD'; reverse?: boolean }
     | { type: 'SELECT_JOKER' },
 ): TwentyNineState {
   let s = state;
@@ -265,17 +264,21 @@ describe('29 Card Game engine', () => {
       expect(s.hiddenTrumpSuit).toBe('diamonds');
       expect(s.seventhCard).toEqual(c('K', 'diamonds'));
 
+      // Strict hidden trump: hidden face-down from ALL players (including the bidder) until revealed!
       const bidderView = twentyNinePlugin.getPlayerView(s, 'p1');
-      expect(bidderView.trump.mode).toBe('SEVENTH_CARD');
+      expect(bidderView.trump.hasCard).toBe(true);
+      expect(bidderView.trump.mode).toBeNull();
       expect(bidderView.trump.revealed).toBe(false);
       expect(bidderView.trump.revealedSuit).toBeNull();
-      expect(bidderView.trump.privateSuit).toBe('diamonds');
-      expect(bidderView.trump.privateSeventhCard).toEqual(c('K', 'diamonds'));
+      expect(bidderView.trump.privateSuit).toBeNull();
+      expect(bidderView.trump.privateSeventhCard).toBeNull();
       expect(bidderView.myHand).toHaveLength(8);
 
       // Non-bidders must NEVER see trump suit, seventh card, or other players' hands
       for (const otherId of ['p0', 'p2', 'p3']) {
         const view = twentyNinePlugin.getPlayerView(s, otherId);
+        expect(view.trump.hasCard).toBe(true);
+        expect(view.trump.mode).toBeNull();
         expect(view.trump.revealed).toBe(false);
         expect(view.trump.revealedSuit).toBeNull();
         expect(view.trump.privateSuit).toBeNull();
@@ -708,10 +711,16 @@ describe('29 Card Game engine', () => {
   });
 });
 
-describe('TRUMP_SELECT modes (REVERSE & JOKER) and strict PRE_PLAY_CALLS roles', () => {
-  function bidToTrumpSelect(winnerSeat: SeatIndex = 2, amount = 21): TwentyNineState {
+describe('TRUMP_SELECT modes (SUIT/7th + Reverse & JOKER) and strict PRE_PLAY_CALLS roles', () => {
+  function bidToTrumpSelect(
+    winnerSeat: SeatIndex = 2,
+    amount = 21,
+    deck: Card[] = createStandardDeck(),
+    initialDealerSeat: SeatIndex = 0,
+  ): TwentyNineState {
     let s = twentyNinePlugin.createInitialState(makePlayers(), {
-      decks: [createStandardDeck()],
+      decks: [deck],
+      initialDealerSeat,
     });
     while (s.phase === 'BIDDING') {
       const turn = s.bidding.turnSeat!;
@@ -726,50 +735,113 @@ describe('TRUMP_SELECT modes (REVERSE & JOKER) and strict PRE_PLAY_CALLS roles',
     return s;
   }
 
-  it('allows only the Bidder to select REVERSE or JOKER during TRUMP_SELECT', () => {
+  it('allows only the Bidder to select trump or Joker during TRUMP_SELECT', () => {
     const s = bidToTrumpSelect(2, 21);
 
     for (const nonBidder of [0, 1, 3] as SeatIndex[]) {
-      expectInvalid(s, nonBidder, { type: 'SELECT_REVERSE' });
       expectInvalid(s, nonBidder, { type: 'SELECT_JOKER' });
       expectInvalid(s, nonBidder, { type: 'SELECT_SEVENTH_CARD' });
+      expectInvalid(s, nonBidder, { type: 'SELECT_SEVENTH_CARD', reverse: true });
       expectInvalid(s, nonBidder, { type: 'SELECT_TRUMP', suit: 'hearts' });
+      expectInvalid(s, nonBidder, { type: 'SELECT_TRUMP', suit: 'hearts', reverse: true });
     }
   });
 
-  it('handles SELECT_REVERSE: no trump, flipped ranking (7/K beat J), points unchanged, resets next round', () => {
-    let s = act(bidToTrumpSelect(2, 21), 2, { type: 'SELECT_REVERSE' });
+  it('handles Reverse + Suit: hidden until reveal, forces trump, Pair works, 7 of trump beats J of trump', () => {
+    // Dealer 3 => Seat 0 leads Trick 1.
+    // Bidder Seat 2 (Team A) bids 21, picks hearts + reverse.
+    // Seat 2 holds K+Q of hearts (Pair!) so bidding team target drops 21 -> 17 on reveal.
+    // Seat 1 holds 7 of hearts and J of hearts (void in spades -> reveals, MUST play trump).
+    const deck = buildDeck(
+      [
+        [c('J', 'spades'), c('9', 'spades'), c('A', 'spades'), c('10', 'spades')], // Seat 0
+        [c('J', 'hearts'), c('9', 'hearts'), c('A', 'hearts'), c('10', 'hearts')], // Seat 1
+        [c('K', 'hearts'), c('Q', 'hearts'), c('7', 'hearts'), c('J', 'diamonds')], // Seat 2: Pair(hearts) + 7h
+        [c('J', 'clubs'), c('9', 'clubs'), c('A', 'clubs'), c('10', 'clubs')], // Seat 3
+      ],
+      [
+        [c('K', 'spades'), c('Q', 'spades'), c('8', 'spades'), c('7', 'spades')],
+        [c('8', 'hearts'), c('K', 'diamonds'), c('Q', 'diamonds'), c('7', 'diamonds')],
+        [c('9', 'diamonds'), c('A', 'diamonds'), c('10', 'diamonds'), c('8', 'diamonds')],
+        [c('K', 'clubs'), c('Q', 'clubs'), c('8', 'clubs'), c('7', 'clubs')],
+      ],
+    );
+
+    let s = act(bidToTrumpSelect(2, 21, deck, 3), 2, {
+      type: 'SELECT_TRUMP',
+      suit: 'hearts',
+      reverse: true,
+    });
     expect(s.phase).toBe('PRE_PLAY_CALLS');
-    expect(s.trumpMode).toBe('REVERSE');
-    expect(s.hiddenTrumpSuit).toBeNull();
+    expect(s.trumpMode).toBe('SUIT');
+    expect(s.hiddenTrumpSuit).toBe('hearts');
     expect(s.isReverse).toBe(true);
-    expect(s.roundLog.some((e) => /REVERSE/.test(e.message))).toBe(true);
+    // Neither suit nor Reverse may be leaked in roundLog or ANY player view before reveal
+    expect(s.roundLog.some((e) => /reverse|hearts/i.test(e.message))).toBe(false);
 
     for (const id of ['p0', 'p1', 'p2', 'p3']) {
       const v = twentyNinePlugin.getPlayerView(s, id);
-      expect(v.trump.mode).toBe('REVERSE');
-      expect(v.trump.noTrump).toBe(true);
-      expect(v.isReverse).toBe(true);
+      expect(v.trump.hasCard).toBe(true);
+      expect(v.trump.revealed).toBe(false);
+      expect(v.trump.mode).toBeNull();
+      expect(v.trump.revealedSuit).toBeNull();
+      expect(v.trump.privateSuit).toBeNull();
+      expect(v.isReverse).toBe(false);
+      expect(v.prePlay.isReverse).toBe(false);
       expect(v.canRevealTrump).toBe(false);
     }
 
     s = readyAll(s);
-    // Dealer 0 => Seat 1 leads hearts
-    s = act(s, 1, { type: 'PLAY_CARD', card: c('J', 'hearts') }); // 3 pts
-    s = act(s, 2, { type: 'PLAY_CARD', card: c('K', 'hearts') }); // beats J under Reverse!
-    // Seat 3 is void in hearts -> still cannot reveal trump (no trump in Reverse)
-    expect(twentyNinePlugin.getPlayerView(s, 'p3').canRevealTrump).toBe(false);
-    expectInvalid(s, 3, { type: 'REVEAL_TRUMP' });
-    s = act(s, 3, { type: 'PLAY_CARD', card: c('J', 'clubs') }); // 3 pts, off-suit cannot cut
-    s = act(s, 0, { type: 'PLAY_CARD', card: c('7', 'spades') });
+    // Trick 1: Seat 0 leads J of spades; Seat 1 is void in spades and reveals trump!
+    s = act(s, 0, { type: 'PLAY_CARD', card: c('J', 'spades') });
+    expect(twentyNinePlugin.getPlayerView(s, 'p1').canRevealTrump).toBe(true);
+    s = act(s, 1, { type: 'REVEAL_TRUMP' });
 
-    expect(s.completedTricks[0].winnerSeat).toBe(2);
-    expect(s.completedTricks[0].winnerTeam).toBe('A');
-    expect(s.completedTricks[0].points).toBe(6); // J=3 + J=3 unchanged!
+    // Both trump suit AND Reverse are revealed together; Pair still fires!
+    expect(s.roundLog.some((e) => /HEARTS \+ REVERSE/.test(e.message))).toBe(true);
+    expect(s.pairBonus).toEqual({
+      seat: 2,
+      team: 'A',
+      adjustment: -4,
+      newTarget: 17,
+    });
+    expect(s.effectiveTarget).toBe(17);
+
+    for (const id of ['p0', 'p1', 'p2', 'p3']) {
+      const v = twentyNinePlugin.getPlayerView(s, id);
+      expect(v.trump.revealed).toBe(true);
+      expect(v.trump.mode).toBe('SUIT');
+      expect(v.trump.revealedSuit).toBe('hearts');
+      expect(v.trump.noTrump).toBe(false);
+      expect(v.isReverse).toBe(true);
+      expect(v.prePlay.isReverse).toBe(true);
+    }
+
+    // Forced trump play applies to the revealer (Seat 1 must play a heart, not a diamond)
+    const view1 = twentyNinePlugin.getPlayerView(s, 'p1');
+    expect(view1.mustPlayTrump).toBe(true);
+    expect(view1.legalCards.every((card) => card.suit === 'hearts')).toBe(true);
+    expectInvalid(s, 1, { type: 'PLAY_CARD', card: c('K', 'diamonds') });
+
+    // Trick 1: Seat 1 plays 8 of hearts (trump); Seat 2 follows spades? No, void in spades -> discards 8d; Seat 3 discards 7c
+    s = act(s, 1, { type: 'PLAY_CARD', card: c('8', 'hearts') });
+    s = act(s, 2, { type: 'PLAY_CARD', card: c('8', 'diamonds') });
+    s = act(s, 3, { type: 'PLAY_CARD', card: c('7', 'clubs') });
+    expect(s.completedTricks[0].winnerSeat).toBe(1); // trump beats led suit under Reverse too
+    expect(s.completedTricks[0].points).toBe(3); // J=3 unchanged
+
+    // Trick 2: Seat 1 leads J of hearts (trump), Seat 2 follows 7 of hearts (trump), Seat 3 discards 8c, Seat 0 discards 7s
+    // Under Reverse, 7 of trump beats J of trump!
+    s = act(s, 1, { type: 'PLAY_CARD', card: c('J', 'hearts') });
+    s = act(s, 2, { type: 'PLAY_CARD', card: c('7', 'hearts') });
+    s = act(s, 3, { type: 'PLAY_CARD', card: c('8', 'clubs') });
+    s = act(s, 0, { type: 'PLAY_CARD', card: c('7', 'spades') });
+    expect(s.completedTricks[1].winnerSeat).toBe(2); // 7 of hearts beats J of hearts under Reverse!
+    expect(s.completedTricks[1].points).toBe(3); // J=3 unchanged
 
     s = playFullRoundWithFirstLegal(s);
     expect(s.phase).toBe('ROUND_OVER');
-    expect(s.lastRoundResult?.trumpMode).toBe('REVERSE');
+    expect(s.lastRoundResult?.trumpMode).toBe('SUIT');
     expect(s.lastRoundResult?.isReverse).toBe(true);
     expect(
       s.lastRoundResult!.biddingTeamPoints + s.lastRoundResult!.defendingTeamPoints,
@@ -778,6 +850,66 @@ describe('TRUMP_SELECT modes (REVERSE & JOKER) and strict PRE_PLAY_CALLS roles',
     s = act(s, 0, { type: 'NEXT_ROUND' });
     expect(s.isReverse).toBe(false);
     expect(s.trumpMode).toBeNull();
+  });
+
+  it('handles Reverse + 7th Card: both trump suit and Reverse stay hidden until reveal', () => {
+    const deck = createStandardDeck();
+    // Seat 1's 2nd deal is [8h, 7h, Kd, Qd] -> 7th card = Kd (diamonds)
+    let s = act(bidToTrumpSelect(1, 18, deck, 0), 1, {
+      type: 'SELECT_SEVENTH_CARD',
+      reverse: true,
+    });
+    expect(s.phase).toBe('PRE_PLAY_CALLS');
+    expect(s.trumpMode).toBe('SEVENTH_CARD');
+    expect(s.hiddenTrumpSuit).toBe('diamonds');
+    expect(s.seventhCard).toEqual(c('K', 'diamonds'));
+    expect(s.isReverse).toBe(true);
+    expect(s.roundLog.some((e) => /reverse|diamonds/i.test(e.message))).toBe(false);
+
+    // Strictly hidden from ALL players including bidder Seat 1
+    for (const id of ['p0', 'p1', 'p2', 'p3']) {
+      const v = twentyNinePlugin.getPlayerView(s, id);
+      expect(v.trump.hasCard).toBe(true);
+      expect(v.trump.revealed).toBe(false);
+      expect(v.trump.mode).toBeNull();
+      expect(v.trump.revealedSuit).toBeNull();
+      expect(v.trump.privateSuit).toBeNull();
+      expect(v.trump.privateSeventhCard).toBeNull();
+      expect(v.isReverse).toBe(false);
+      expect(v.prePlay.isReverse).toBe(false);
+    }
+
+    s = readyAll(s);
+    // Dealer 0 => Seat 1 leads hearts; Seat 2 follows Kh (wins over Ah under Reverse!); Seat 3 void in hearts -> reveals!
+    s = act(s, 1, { type: 'PLAY_CARD', card: c('A', 'hearts') });
+    s = act(s, 2, { type: 'PLAY_CARD', card: c('K', 'hearts') });
+    expect(twentyNinePlugin.getPlayerView(s, 'p3').canRevealTrump).toBe(true);
+    s = act(s, 3, { type: 'REVEAL_TRUMP' });
+
+    expect(s.roundLog.some((e) => /DIAMONDS \+ REVERSE/.test(e.message))).toBe(true);
+    for (const id of ['p0', 'p1', 'p2', 'p3']) {
+      const v = twentyNinePlugin.getPlayerView(s, id);
+      expect(v.trump.revealed).toBe(true);
+      expect(v.trump.mode).toBe('SEVENTH_CARD');
+      expect(v.trump.revealedSuit).toBe('diamonds');
+      expect(v.trump.noTrump).toBe(false);
+      expect(v.isReverse).toBe(true);
+      expect(v.prePlay.isReverse).toBe(true);
+    }
+
+    // Seat 3 has no diamonds, so can discard a club; Seat 0 has no hearts, plays 7s
+    s = act(s, 3, { type: 'PLAY_CARD', card: c('7', 'clubs') });
+    s = act(s, 0, { type: 'PLAY_CARD', card: c('7', 'spades') });
+    expect(s.completedTricks[0].winnerSeat).toBe(2); // K of hearts beats A of hearts under Reverse!
+
+    // Also confirm 7 of trump beats J of trump under Reverse via rules
+    s = playFullRoundWithFirstLegal(s);
+    expect(s.phase).toBe('ROUND_OVER');
+    expect(s.lastRoundResult?.trumpMode).toBe('SEVENTH_CARD');
+    expect(s.lastRoundResult?.isReverse).toBe(true);
+    expect(
+      s.lastRoundResult!.biddingTeamPoints + s.lastRoundResult!.defendingTeamPoints,
+    ).toBe(29);
   });
 
   it('handles SELECT_JOKER: no trump, normal ranking (J beats K), off-suit cannot cut', () => {

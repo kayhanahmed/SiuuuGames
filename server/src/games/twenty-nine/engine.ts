@@ -40,7 +40,6 @@ import {
   getBidOrder,
   getLegalCards,
   getPrePlayRole,
-  isNoTrumpMode,
   nextActiveSeat,
   nextSeat,
   oppositeTeam,
@@ -559,6 +558,9 @@ export function validateAction(
       if (!isValidSuit(action.suit)) {
         return { valid: false, reason: 'Invalid trump suit.' };
       }
+      if (action.reverse !== undefined && typeof action.reverse !== 'boolean') {
+        return { valid: false, reason: 'Invalid reverse flag.' };
+      }
       return { valid: true };
     }
 
@@ -568,6 +570,9 @@ export function validateAction(
       }
       if (state.bidderSeat !== seat) {
         return { valid: false, reason: 'Only the bidder can choose Seventh Card trump.' };
+      }
+      if (action.reverse !== undefined && typeof action.reverse !== 'boolean') {
+        return { valid: false, reason: 'Invalid reverse flag.' };
       }
       return { valid: true };
     }
@@ -610,16 +615,6 @@ export function validateAction(
       }
       if (seat !== state.bidderSeat) {
         return { valid: false, reason: 'Only the bidder can call Redouble.' };
-      }
-      return { valid: true };
-    }
-
-    case 'SELECT_REVERSE': {
-      if (state.phase !== 'TRUMP_SELECT') {
-        return { valid: false, reason: 'Trump selection is not active.' };
-      }
-      if (state.bidderSeat !== seat) {
-        return { valid: false, reason: 'Only the bidder can choose Reverse.' };
       }
       return { valid: true };
     }
@@ -852,14 +847,16 @@ export function applyAction(
       state.trumpMode = 'SUIT';
       state.hiddenTrumpSuit = action.suit;
       state.seventhCard = null;
-      addLog(state, `${player.nickname} (Seat ${seat}) selected hidden trump.`);
+      state.isReverse = Boolean(action.reverse);
+      addLog(state, `${player.nickname} (Seat ${seat}) set the hidden trump card.`);
       runDealTwo(state);
       return state;
     }
 
     case 'SELECT_SEVENTH_CARD': {
       state.trumpMode = 'SEVENTH_CARD';
-      addLog(state, `${player.nickname} (Seat ${seat}) chose Seventh Card trump.`);
+      state.isReverse = Boolean(action.reverse);
+      addLog(state, `${player.nickname} (Seat ${seat}) set the hidden trump card.`);
       runDealTwo(state);
       return state;
     }
@@ -880,23 +877,11 @@ export function applyAction(
       return state;
     }
 
-    case 'SELECT_REVERSE': {
-      state.trumpMode = 'REVERSE';
-      state.hiddenTrumpSuit = null;
-      state.seventhCard = null;
-      state.isReverse = true;
-      addLog(
-        state,
-        `${player.nickname} (Seat ${seat}) chose REVERSE: no trump, card strength flipped (7 highest, J lowest; points unchanged).`,
-      );
-      runDealTwo(state);
-      return state;
-    }
-
     case 'SELECT_JOKER': {
       state.trumpMode = 'JOKER';
       state.hiddenTrumpSuit = null;
       state.seventhCard = null;
+      state.isReverse = false;
       addLog(
         state,
         `${player.nickname} (Seat ${seat}) chose JOKER: no trump, normal card ranking (J highest).`,
@@ -951,9 +936,10 @@ export function applyAction(
       state.trumpRevealed = true;
       state.trumpRevealedBySeat = seat;
       state.mustPlayTrumpSeat = seat;
+      const reverseSuffix = state.isReverse ? ' + REVERSE (7 > J)' : '';
       addLog(
         state,
-        `${player.nickname} (Seat ${seat}) revealed trump: ${trumpSuit.toUpperCase()}!`,
+        `${player.nickname} (Seat ${seat}) revealed trump: ${trumpSuit.toUpperCase()}${reverseSuffix}!`,
       );
 
       // Automatic Pair / Marriage check (K + Q of trump unplayed in one player's hand)
@@ -1119,14 +1105,20 @@ export function getPlayerView(state: TwentyNineState, playerId: string): TwentyN
     };
   });
 
-  const isBidder = seat !== null && seat === state.bidderSeat;
   const hasActiveTrump = state.singleHandSeat === null;
-  const revealedSuit = hasActiveTrump && state.trumpRevealed ? state.hiddenTrumpSuit : null;
-  const privateSuit = hasActiveTrump && isBidder ? state.hiddenTrumpSuit : null;
-  const privateSeventhCard =
-    hasActiveTrump && isBidder && state.trumpMode === 'SEVENTH_CARD' && state.seventhCard
-      ? { ...state.seventhCard }
+  const isPubliclyRevealed =
+    state.trumpRevealed || state.phase === 'ROUND_OVER' || state.phase === 'MATCH_OVER';
+  const revealedSuit =
+    hasActiveTrump && isPubliclyRevealed && state.hiddenTrumpSuit !== null
+      ? state.hiddenTrumpSuit
       : null;
+  // Strictly hidden to ALL players (including the bidder) until revealed
+  const privateSuit = null;
+  const privateSeventhCard = null;
+  const visibleIsReverse = state.isReverse && isPubliclyRevealed;
+  const visibleTrumpMode =
+    state.trumpMode === 'JOKER' || isPubliclyRevealed ? state.trumpMode : null;
+  const hasCard = hasActiveTrump && state.trumpMode !== null;
 
   const ledSuit = state.currentTrick.length > 0 ? state.currentTrick[0].card.suit : null;
   const isMyTurn = seat !== null && state.turnSeat === seat;
@@ -1183,15 +1175,16 @@ export function getPlayerView(state: TwentyNineState, playerId: string): TwentyN
     bidderSeat: state.bidderSeat,
     bidAmount: state.bidAmount,
     effectiveTarget: state.effectiveTarget,
-    isReverse: state.isReverse,
+    isReverse: visibleIsReverse,
     availableCalls: {
       double: canCall('CALL_DOUBLE'),
       redouble: canCall('CALL_REDOUBLE'),
       singleHand: canCall('CALL_SINGLE_HAND'),
     },
     trump: {
-      mode: state.trumpMode,
-      noTrump: isNoTrumpMode(state.trumpMode) || state.singleHandSeat !== null,
+      mode: visibleTrumpMode,
+      hasCard,
+      noTrump: state.singleHandSeat !== null || state.trumpMode === 'JOKER',
       revealed: state.trumpRevealed,
       revealedSuit,
       privateSuit,
@@ -1201,7 +1194,7 @@ export function getPlayerView(state: TwentyNineState, playerId: string): TwentyN
     },
     prePlay: {
       stake: state.stake,
-      isReverse: state.isReverse,
+      isReverse: visibleIsReverse,
       doubledBySeat: state.doubledBySeat,
       redoubledBySeat: state.redoubledBySeat,
       singleHandSeat: state.singleHandSeat,

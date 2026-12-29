@@ -1,5 +1,6 @@
 import type {
   ChatMessage,
+  CompletedTrick,
   RoomState,
   SeatIndex,
   TwentyNineAction,
@@ -52,6 +53,12 @@ interface TwentyNineTableProps {
   onLeave: () => void;
   onCopyInvite: () => void;
   onSendMessage: (text: string) => void;
+}
+
+interface SweepingTrickState {
+  trick: CompletedTrick;
+  winnerPos: RelativePosition;
+  stage: 'hold' | 'sweep';
 }
 
 interface PlaqueProps {
@@ -112,6 +119,13 @@ const TRICK_SLOT_CLASS: Record<RelativePosition, string> = {
   right: 'trick-slot trick-slot-right',
 };
 
+const SWEEP_CLASS: Record<RelativePosition, string> = {
+  bottom: 'trick-sweep-bottom',
+  top: 'trick-sweep-top',
+  left: 'trick-sweep-left',
+  right: 'trick-sweep-right',
+};
+
 export function TwentyNineTable({
   room,
   view,
@@ -131,7 +145,71 @@ export function TwentyNineTable({
   const [drawerTab, setDrawerTab] = useState<'chat' | 'log'>('chat');
   const [seenChatCount, setSeenChatCount] = useState(chat.length);
   const [showLastTrick, setShowLastTrick] = useState(false);
+  const [sweepingTrick, setSweepingTrick] = useState<SweepingTrickState | null>(null);
   const logEndRef = useRef<HTMLDivElement | null>(null);
+  const prevTrickMetaRef = useRef({
+    round: view.roundNumber,
+    completed: view.completedTricksCount,
+  });
+  const sweepTimersRef = useRef<number[]>([]);
+
+  const perspective: SeatIndex = view.mySeat ?? 0;
+
+  // Clear pending animation timers on unmount
+  useEffect(() => {
+    return () => {
+      for (const id of sweepTimersRef.current) window.clearTimeout(id);
+      sweepTimersRef.current = [];
+    };
+  }, []);
+
+  // Trigger hold (600ms) -> sweep (450ms) animation whenever a trick completes
+  useEffect(() => {
+    const prev = prevTrickMetaRef.current;
+
+    if (prev.round !== view.roundNumber) {
+      for (const id of sweepTimersRef.current) window.clearTimeout(id);
+      sweepTimersRef.current = [];
+      setSweepingTrick(null);
+      prevTrickMetaRef.current = {
+        round: view.roundNumber,
+        completed: view.completedTricksCount,
+      };
+      return;
+    }
+
+    if (view.completedTricksCount > prev.completed && view.lastCompletedTrick) {
+      for (const id of sweepTimersRef.current) window.clearTimeout(id);
+      sweepTimersRef.current = [];
+
+      const winnerPos = getRelativePosition(view.lastCompletedTrick.winnerSeat, perspective);
+      setSweepingTrick({
+        trick: view.lastCompletedTrick,
+        winnerPos,
+        stage: 'hold',
+      });
+
+      const toSweep = window.setTimeout(() => {
+        setSweepingTrick((current) => (current ? { ...current, stage: 'sweep' } : null));
+      }, 600);
+      const toClear = window.setTimeout(() => {
+        setSweepingTrick(null);
+      }, 1050);
+      sweepTimersRef.current = [toSweep, toClear];
+    }
+
+    prevTrickMetaRef.current = {
+      round: view.roundNumber,
+      completed: view.completedTricksCount,
+    };
+  }, [view.roundNumber, view.completedTricksCount, view.lastCompletedTrick, perspective]);
+
+  // If someone plays the next trick quickly during the hold phase, sweep immediately
+  useEffect(() => {
+    if (view.currentTrick.plays.length > 0 && sweepingTrick?.stage === 'hold') {
+      setSweepingTrick((current) => (current ? { ...current, stage: 'sweep' } : null));
+    }
+  }, [view.currentTrick.plays.length, sweepingTrick?.stage]);
 
   useEffect(() => {
     if (drawerOpen && drawerTab === 'chat') setSeenChatCount(chat.length);
@@ -142,7 +220,6 @@ export function TwentyNineTable({
   }, [drawerOpen, drawerTab, view.roundLog.length]);
 
   const unread = Math.max(0, chat.length - seenChatCount);
-  const perspective: SeatIndex = view.mySeat ?? 0;
   const infoAt = (pos: RelativePosition) =>
     view.players.find((p) => p.seat === seatAtPosition(pos, perspective));
   const topInfo = infoAt('top');
@@ -150,19 +227,21 @@ export function TwentyNineTable({
   const rightInfo = infoAt('right');
   const selfInfo = infoAt('bottom');
 
+  const weTeam = view.myTeam ?? 'A';
+  const theyTeam = weTeam === 'A' ? 'B' : 'A';
+
   const isOnline = (playerId: string) => room.players.find((p) => p.playerId === playerId)?.connected ?? true;
   const playing = view.phase === 'PLAYING';
   const isMyTurn = view.mySeat !== null && view.turnSeat === view.mySeat;
   const myTurnPlaying = playing && isMyTurn;
   const sortedHand = sortHandBySuit(view.myHand);
-  const seventh = view.trump.privateSeventhCard;
   const summaryOpen = view.phase === 'ROUND_OVER' || view.phase === 'MATCH_OVER';
   const hasFolded = selfInfo?.isFolded ?? false;
   const isSpectator = view.mySeat === null;
 
   const nameAt = (seat: SeatIndex) => view.players.find((p) => p.seat === seat)?.nickname ?? `Seat ${seat}`;
 
-  const showTrickArea = playing || summaryOpen;
+  const showTrickArea = playing || summaryOpen || sweepingTrick !== null;
   const showModeBadge = playing && (view.isReverse || view.trump.mode === 'JOKER');
   const showStatusColumn = playing && (showModeBadge || view.mustPlayTrump || view.canRevealTrump);
 
@@ -294,22 +373,27 @@ export function TwentyNineTable({
                 )}
               </div>
 
-              {/* Physical Trump / Mode card slot */}
-              <div className="absolute top-[15%] left-[12%] z-10 sm:top-[16%] sm:left-[18%]">
+              {/* Authentic "We | Trump | They" Chaka Score & Trump Trio */}
+              <div className="absolute top-[20%] left-1/2 z-10 flex -translate-x-1/2 items-start gap-2 rounded-2xl border border-[#d4af37]/25 bg-black/25 px-2 py-1.5 backdrop-blur-sm sm:top-[10%] sm:left-[11%] sm:translate-x-0 sm:gap-3 sm:px-3 sm:py-2">
+                <ScoreCard
+                  label="We"
+                  team={weTeam}
+                  score={view.matchScores[weTeam]}
+                  slideDirection="left"
+                  highlight
+                />
                 <TrumpCardSlot view={view} />
-              </div>
-
-              {/* Traditional two-card overlapping Chaka score stacks */}
-              <div className="absolute top-[15%] right-[12%] z-10 sm:top-[16%] sm:right-[18%]">
-                <ScoreCard team="B" score={view.matchScores.B} highlight={view.myTeam === 'B'} />
-              </div>
-              <div className="absolute bottom-[13%] left-[12%] z-10 sm:bottom-[15%] sm:left-[18%]">
-                <ScoreCard team="A" score={view.matchScores.A} highlight={view.myTeam === 'A'} />
+                <ScoreCard
+                  label="They"
+                  team={theyTeam}
+                  score={view.matchScores[theyTeam]}
+                  slideDirection="right"
+                />
               </div>
 
               {/* Last trick peek (bottom-right corner) */}
               {playing && view.lastCompletedTrick && (
-                <div className="absolute right-[12%] bottom-[13%] z-30 sm:right-[18%] sm:bottom-[15%]">
+                <div className="absolute right-[12%] bottom-[13%] z-30 sm:right-[16%] sm:bottom-[14%]">
                   <button
                     type="button"
                     onClick={() => setShowLastTrick((v) => !v)}
@@ -342,19 +426,44 @@ export function TwentyNineTable({
                 </div>
               )}
 
-              {/* Strictly centered trick play area (never collides with player hands) */}
+              {/* Strictly centered trick play area + sweeping animation layer */}
               {showTrickArea && (
                 <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 h-[180px] w-[180px] -translate-x-1/2 -translate-y-1/2 sm:h-[210px] sm:w-[220px]">
+                  {/* Completed trick sweeping toward the winning player's seat */}
+                  {sweepingTrick && (
+                    <div
+                      className={`trick-sweep-layer z-10 ${
+                        sweepingTrick.stage === 'sweep' ? SWEEP_CLASS[sweepingTrick.winnerPos] : ''
+                      }`}
+                    >
+                      {sweepingTrick.trick.plays.map((play, idx) => (
+                        <div
+                          key={`sweep-${sweepingTrick.trick.trickNumber}-${play.seat}`}
+                          className={TRICK_SLOT_CLASS[getRelativePosition(play.seat, perspective)]}
+                          style={{ zIndex: 10 + idx }}
+                        >
+                          <PlayingCard
+                            card={play.card}
+                            size="md"
+                            highlight={play.seat === sweepingTrick.trick.winnerSeat}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Active trick plays */}
                   {view.currentTrick.plays.map((play, idx) => (
                     <div
                       key={`${view.trickNumber}-${play.seat}`}
                       className={TRICK_SLOT_CLASS[getRelativePosition(play.seat, perspective)]}
-                      style={{ zIndex: 10 + idx }}
+                      style={{ zIndex: 20 + idx }}
                     >
                       <PlayingCard card={play.card} size="md" animateEnter />
                     </div>
                   ))}
-                  {view.currentTrick.plays.length === 0 && playing && (
+
+                  {view.currentTrick.plays.length === 0 && !sweepingTrick && playing && (
                     <div className="absolute inset-0 flex items-center justify-center rounded-full border border-dashed border-[#d4af37]/20 text-center text-xs text-slate-200/75">
                       <span>
                         Trick {view.trickNumber}
@@ -375,7 +484,7 @@ export function TwentyNineTable({
                 <div className="absolute bottom-[17%] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-[15%]">
                   {view.isReverse && (
                     <span className="turn-pulse rounded-full border border-[#d4af37] bg-[#d4af37]/20 px-3 py-0.5 text-[10px] font-extrabold tracking-widest whitespace-nowrap text-[#f3e3a1] sm:text-[11px]">
-                      REVERSE · 7 high, J low
+                      REVERSE (7 &gt; J)
                     </span>
                   )}
                   {!view.isReverse && view.trump.mode === 'JOKER' && (
@@ -437,7 +546,6 @@ export function TwentyNineTable({
               const offset = index - mid;
               const legal = myTurnPlaying && isCardInList(card, view.legalCards);
               const dim = myTurnPlaying && !legal;
-              const isSeventh = seventh !== null && card.suit === seventh.suit && card.rank === seventh.rank;
               return (
                 <div
                   key={`${card.suit}-${card.rank}`}
@@ -453,7 +561,6 @@ export function TwentyNineTable({
                     size="lg"
                     playable={legal}
                     dimmed={dim}
-                    badge={isSeventh ? '7th' : undefined}
                     onClick={legal ? () => onAction({ type: 'PLAY_CARD', card }) : undefined}
                   />
                 </div>

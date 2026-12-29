@@ -59,7 +59,7 @@ export function RoundSummaryModal({ view, isHost, busy = false, onAction, onBack
           )}
           {result.pairBonus && row('Pair bonus', `Team ${result.pairBonus.team} ${result.pairBonus.adjustment > 0 ? '+4' : '-4'} → target ${result.pairBonus.newTarget}`)}
           {result.mode !== 'SINGLE_HAND' && result.trumpMode === 'JOKER' && row('Trump mode', 'Joker (No trump, normal rank)')}
-          {result.isReverse && row('Trump mode', 'Reverse (No trump, 7 high)')}
+          {result.isReverse && row('Trump mode', 'Reverse (with trump, 7 high)')}
           {row('Stake', result.mode === 'SINGLE_HAND' ? '±3' : `${result.stake}×`)}
           {row(`Team ${result.scoringTeam} score change`, deltaLabel)}
           {row('Match score', `A ${view.matchScores.A} – B ${view.matchScores.B}`)}

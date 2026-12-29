@@ -75,11 +75,12 @@ export interface GamePlugin<TState, TAction, TPlayerView> {
    * If all 4 players pass without a bid, auto-redeal.
    * Highest bidder becomes the **Bidder** (Declarer).
 3. **Trump / Mode Selection (`TRUMP_SELECT`):**
-   * Only the **Bidder** chooses ONE of 4 modes:
-     * **Trump Suit** (`spades` | `hearts` | `diamonds` | `clubs`): hidden trump suit until revealed during trick play.
-     * **Seventh Card:** the 7th card dealt to the Bidder (3rd card of their second 4-card deal) automatically determines the hidden trump suit.
-     * **Reverse:** round played with **no trump** and reversed card ranking (`7 > 8 > Q > K > 10 > A > 9 > J`; card point values stay unchanged). Announced immediately.
+   * Only the **Bidder** chooses one of the following:
+     * **Trump Suit** (`spades` | `hearts` | `diamonds` | `clubs`): hidden trump suit until revealed during trick play. May optionally be combined with **Reverse**.
+     * **Seventh Card:** the 7th card dealt to the Bidder (3rd card of their second 4-card deal) automatically determines the hidden trump suit. May optionally be combined with **Reverse**.
+     * **Reverse (modifier with Trump Suit or Seventh Card):** keeps the hidden trump suit and flips card ranking to `7 > 8 > Q > K > 10 > A > 9 > J` in both the led suit and trump suit (card point values stay unchanged). Both the trump suit and Reverse stay hidden face-down for **everyone (including the Bidder)** until revealed when void in the led suit.
      * **Joker:** round played with **no trump** and normal card ranking (`J > 9 > A > 10 > K > Q > 8 > 7`). Announced immediately.
+   * All hidden trump cards (`SUIT` and `SEVENTH_CARD`, with or without `Reverse`) remain completely face-down for **everyone (including the Bidder)** until revealed during trick play.
 4. **Second Deal (`DEAL_2`):**
    * Deal the remaining 4 cards to each player (8 cards total).
    * **Auto-Redeal Check #2:** Automatically redeal if any player has **0 points across all 8 cards** OR holds **all 4 Jacks**.

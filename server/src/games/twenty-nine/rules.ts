@@ -29,9 +29,9 @@ export function getPrePlayRole(seat: SeatIndex, bidderSeat: SeatIndex): PrePlayR
   return 'DEFENDER';
 }
 
-/** REVERSE and JOKER rounds are played with no trump suit at all. */
+/** JOKER rounds are played with no trump suit at all. */
 export function isNoTrumpMode(mode: TrumpSelectionMode | null): boolean {
-  return mode === 'REVERSE' || mode === 'JOKER';
+  return mode === 'JOKER';
 }
 
 export function nextActiveSeat(seat: SeatIndex, foldedSeat: SeatIndex | null): SeatIndex {

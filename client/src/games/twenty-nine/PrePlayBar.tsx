@@ -59,7 +59,7 @@ export function PrePlayBar({ view, onAction }: PrePlayBarProps) {
     seat === null ? '' : (view.players.find((p) => p.seat === seat)?.nickname ?? `Seat ${seat}`);
 
   const pills: string[] = [];
-  if (trump.mode === 'REVERSE') pills.push('REVERSE · No Trump · 7 High');
+  if (view.isReverse) pills.push('REVERSE · 7 High, J Low');
   if (trump.mode === 'JOKER') pills.push('JOKER · No Trump · Normal');
   if (prePlay.doubledBySeat !== null) pills.push(`Doubled · ${nameOf(prePlay.doubledBySeat)}`);
   if (prePlay.redoubledBySeat !== null) pills.push(`Redoubled · ${nameOf(prePlay.redoubledBySeat)}`);

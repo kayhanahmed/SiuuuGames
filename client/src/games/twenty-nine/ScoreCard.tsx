@@ -1,139 +1,156 @@
 import type { TeamId } from '@siuuugames/shared';
+import type { CSSProperties } from 'react';
 
 interface ScoreCardProps {
+  label: string;
   team: TeamId;
   score: number;
+  slideDirection: 'left' | 'right';
   highlight?: boolean;
 }
 
-// 6 pips arranged top-to-bottom in two neat rows? Wait: for exact 1..6 exposure with an
-// overlapping cover card, we render the active 6-card (Red 6♥ or Black 6♠) with exact `count`
-// exposed pips above the cover card edge so zero pips are ever half-chopped or ambiguous.
-const SIX_PIP_ROWS: Array<[number, number]> = [
-  [30, 19],
-  [70, 19],
-  [30, 39],
-  [70, 39],
-  [30, 59],
-  [70, 59],
+// Traditional 2x3 pip grid for Red 6♦ (positive) and Black 6♠ (negative)
+const SIX_PIPS: Array<[number, number]> = [
+  [27, 22],
+  [73, 22],
+  [27, 50],
+  [73, 50],
+  [27, 78],
+  [73, 78],
 ];
 
-const CARD_BOX = 'h-[58px] w-[42px] sm:h-[82px] sm:w-[58px]';
+const CARD_BOX = 'h-[58px] w-[42px] sm:h-[78px] sm:w-[54px]';
 
 /**
- * Traditional 29 two-card overlapping "Chaka" score stack (Red 6♥ + Black 6♠).
- * - Score 0: closed stack showing a neat 0 medallion.
- * - Positive (+1..+6): Red 6♥ revealed with exact N exposed crimson heart pips.
- * - Negative (-1..-6): Black 6♠ revealed with exact N exposed obsidian spade pips.
+ * Authentic 29 sliding two-card "Chaka" match score tracker:
+ * - Underneath: face-up Red 6♦ (+1..+6) or Black 6♠ (-1..-6).
+ * - On top: face-down ornate cover card that slides smoothly to expose exact N pips.
+ * - At 0: cover sits completely flush over the 6-card (0 pips exposed).
  */
-export function ScoreCard({ team, score, highlight = false }: ScoreCardProps) {
+export function ScoreCard({
+  label,
+  team,
+  score,
+  slideDirection,
+  highlight = false,
+}: ScoreCardProps) {
   const count = Math.min(6, Math.abs(score));
   const isPositive = score > 0;
   const isZero = score === 0;
-  const label = score > 0 ? `+${score}` : String(score);
+  const scoreText = score > 0 ? `+${score}` : String(score);
 
-  const activePip = isPositive ? '♥' : '♠';
-  const activeColor = isPositive ? 'text-[#b91c1c]' : 'text-[#14181f]';
-  const badgeClass = isPositive
-    ? 'bg-[#b91c1c] text-white border-[#fca5a5]/40'
-    : 'bg-[#14181f] text-slate-100 border-white/25';
+  const pipSymbol = isPositive ? '♦' : '♠';
+  const pipColor = isPositive ? 'text-[#b91c1c]' : 'text-[#14181f]';
+  const pillClass = isZero
+    ? 'bg-slate-900/90 text-slate-300 border-white/15'
+    : isPositive
+      ? 'bg-[#b91c1c] text-white border-[#fca5a5]/45'
+      : 'bg-[#14181f] text-slate-100 border-white/30';
 
-  // Snap the overlapping cover edge cleanly below the last exposed row
-  const coverOffsetPct = isZero ? 0 : count <= 2 ? 32 : count <= 4 ? 52 : 72;
-  const ring = highlight ? 'ring-2 ring-[#d4af37]/80' : '';
+  const ring = highlight ? 'ring-1 ring-[#d4af37]/80' : '';
+  const dir = slideDirection === 'left' ? -1 : 1;
+
+  // Slide / pivot the top face-down cover card so exact `count` pips peek out cleanly
+  let coverStyle: CSSProperties = {
+    transform: 'translate(0%, 0%) rotate(0deg)',
+    zIndex: 2,
+  };
+  let coverOrigin = 'center center';
+
+  if (count === 1) {
+    // Gently pivot corner open to reveal 1 top pip
+    coverOrigin = dir < 0 ? 'bottom left' : 'bottom right';
+    coverStyle = {
+      transform: `rotate(${dir * 24}deg) translate(${dir * 6}%, 16%)`,
+      zIndex: 2,
+    };
+  } else if (count === 2) {
+    // Slide down to expose the top 2 pips
+    coverStyle = {
+      transform: 'translate(0%, 34%)',
+      zIndex: 2,
+    };
+  } else if (count === 3) {
+    // Slide sideways to expose the entire outer column of 3 pips
+    coverStyle = {
+      transform: `translate(${dir * 46}%, 0%)`,
+      zIndex: 2,
+    };
+  } else if (count === 4) {
+    // Slide down to expose the top 4 pips
+    coverStyle = {
+      transform: 'translate(0%, 62%)',
+      zIndex: 2,
+    };
+  } else if (count === 5) {
+    // Slide sideways + down to expose 5 pips
+    coverStyle = {
+      transform: `translate(${dir * 46}%, 62%)`,
+      zIndex: 2,
+    };
+  } else if (count === 6) {
+    // All 6 pips exposed; cover card tucked visibly behind
+    coverStyle = {
+      transform: `translate(${dir * 16}%, 6%) rotate(${dir * 6}deg)`,
+      zIndex: 0,
+    };
+  }
 
   return (
     <div
       className="flex flex-col items-center gap-0.5 select-none"
-      aria-label={`Team ${team} match score ${label}`}
+      aria-label={`${label} (Team ${team}) match score ${scoreText}`}
     >
-      <div className={`relative ${CARD_BOX} overflow-visible`}>
-        {isZero ? (
-          <>
-            {/* Back (Red 6♥) peeking subtly beneath the closed stack */}
-            <div
-              className="card-face absolute inset-0 translate-x-[4px] translate-y-[3px] rotate-[4deg] rounded-md border-[#b91c1c]/40 sm:rounded-lg"
-              aria-hidden="true"
-            >
-              <span className="absolute top-0.5 right-1 text-[8px] font-bold text-[#b91c1c] sm:text-[10px]">
-                6♥
-              </span>
-            </div>
-            {/* Front closed card */}
-            <div
-              className={`card-back absolute inset-0 flex items-center justify-center rounded-md sm:rounded-lg ${ring}`}
-            >
-              <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[#d4af37]/70 bg-[#0b1528]/90 text-xs font-extrabold text-[#f3e3a1] sm:h-7 sm:w-7 sm:text-sm">
-                0
-              </span>
-            </div>
-          </>
-        ) : (
-          <>
-            {/* Under-card (the opposite 6-card) slightly fanned behind when full 6 is exposed */}
-            <div
-              className={`card-face absolute inset-0 rounded-md transition-transform duration-500 sm:rounded-lg ${
-                isPositive ? 'border-slate-700/40' : 'border-[#b91c1c]/40'
-              }`}
-              style={{
-                transform: 'translate(5px, 4px) rotate(6deg)',
-              }}
-              aria-hidden="true"
-            >
-              <span
-                className={`absolute top-0.5 right-1 text-[8px] font-extrabold sm:text-[10px] ${
-                  isPositive ? 'text-[#14181f]' : 'text-[#b91c1c]'
-                }`}
-              >
-                {isPositive ? '6♠' : '6♥'}
-              </span>
-            </div>
+      <span className="text-[9px] font-bold tracking-[0.14em] text-[#f3e3a1]/90 uppercase sm:text-[10px]">
+        {label}
+      </span>
 
-            {/* Active scoring 6-card (Red 6♥ for +, Black 6♠ for -) */}
-            <div
-              className={`card-face absolute inset-0 overflow-hidden rounded-md sm:rounded-lg ${ring}`}
-            >
-              <span
-                className={`absolute top-0.5 left-1 text-[8px] leading-none font-extrabold sm:text-[10px] ${activeColor}`}
-              >
-                6
-              </span>
-              {SIX_PIP_ROWS.map(([x, y], i) => {
-                const exposed = i < count;
-                return (
+      <div className="relative rounded-xl border border-[#d4af37]/45 bg-black/25 p-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.55)]">
+        <div className={`relative ${CARD_BOX} overflow-visible`}>
+          {/* Face-up 6-card underneath (Red 6♦ for +, Black 6♠ for -) */}
+          <div
+            className={`card-face absolute inset-0 z-[1] rounded-md sm:rounded-lg ${ring}`}
+          >
+            {!isZero && (
+              <>
+                <span
+                  className={`absolute top-0.5 left-1 text-[7px] leading-none font-extrabold sm:text-[9px] ${pipColor}`}
+                >
+                  6
+                </span>
+                <span
+                  className={`absolute right-1 bottom-0.5 rotate-180 text-[7px] leading-none font-extrabold sm:text-[9px] ${pipColor}`}
+                >
+                  6
+                </span>
+                {SIX_PIPS.map(([x, y], i) => (
                   <span
                     key={i}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 text-[11px] leading-none transition-all duration-300 sm:text-[15px] ${
-                      exposed ? activeColor : 'opacity-0'
-                    }`}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 text-[12px] leading-none sm:text-[16px] ${pipColor}`}
                     style={{ left: `${x}%`, top: `${y}%` }}
                   >
-                    {activePip}
+                    {pipSymbol}
                   </span>
-                );
-              })}
+                ))}
+              </>
+            )}
+          </div>
 
-              {/* Sliding cover card edge masking the un-scored portion of the 6-card */}
-              {count < 6 && (
-                <div
-                  className="card-back absolute inset-x-0 bottom-0 rounded-t-[4px] border-t border-[#d4af37]/80 transition-all duration-500"
-                  style={{ top: `${coverOffsetPct}%` }}
-                  aria-hidden="true"
-                />
-              )}
-            </div>
-
-            {/* Crisp numeric badge underneath */}
-            <span
-              className={`absolute -bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full border px-1.5 text-[10px] leading-4 font-extrabold shadow-md sm:text-[11px] ${badgeClass}`}
-            >
-              {label}
-            </span>
-          </>
-        )}
+          {/* Face-down cover card sliding smoothly on top */}
+          <div
+            className="card-back absolute inset-0 rounded-md transition-all duration-500 ease-out sm:rounded-lg"
+            style={{ ...coverStyle, transformOrigin: coverOrigin }}
+            aria-hidden="true"
+          >
+            <div className="absolute inset-[18%] rotate-45 rounded-[2px] border border-[#d4af37]/55" />
+          </div>
+        </div>
       </div>
-      <span className="mt-1.5 text-[9px] font-semibold tracking-wider text-amber-100/80 uppercase sm:text-[10px]">
-        Team {team}
+
+      <span
+        className={`rounded-full border px-1.5 text-[9px] leading-4 font-extrabold shadow-sm sm:text-[10px] ${pillClass}`}
+      >
+        {scoreText}
       </span>
     </div>
   );

@@ -21,14 +21,13 @@ export type TwentyNinePhase =
   | 'ROUND_OVER'
   | 'MATCH_OVER';
 
-export type TrumpSelectionMode = 'SUIT' | 'SEVENTH_CARD' | 'REVERSE' | 'JOKER';
+export type TrumpSelectionMode = 'SUIT' | 'SEVENTH_CARD' | 'JOKER';
 
 export type TwentyNineAction =
   | { type: 'BID'; amount: number }
   | { type: 'PASS' }
-  | { type: 'SELECT_TRUMP'; suit: Suit }
-  | { type: 'SELECT_SEVENTH_CARD' }
-  | { type: 'SELECT_REVERSE' }
+  | { type: 'SELECT_TRUMP'; suit: Suit; reverse?: boolean }
+  | { type: 'SELECT_SEVENTH_CARD'; reverse?: boolean }
   | { type: 'SELECT_JOKER' }
   | { type: 'CALL_DOUBLE' }
   | { type: 'CALL_REDOUBLE' }
@@ -106,7 +105,9 @@ export interface TwentyNinePrePlayView {
 
 export interface TwentyNineTrumpView {
   mode: TrumpSelectionMode | null;
-  /** True for REVERSE / JOKER rounds and Single Hand: nothing to reveal, no trump suit. */
+  /** True when a trump/mode card is placed on the table (hides which mode until reveal). */
+  hasCard: boolean;
+  /** True for JOKER rounds and Single Hand: nothing to reveal, no trump suit. */
   noTrump: boolean;
   revealed: boolean;
   revealedSuit: Suit | null;

@@ -1,5 +1,6 @@
 import { SUITS, type TwentyNineAction, type TwentyNinePlayerView } from '@siuuugames/shared';
-import { ArrowLeftRight, Sparkles, Layers } from 'lucide-react';
+import { ArrowLeftRight, Layers, Sparkles } from 'lucide-react';
+import { useState } from 'react';
 import { SUIT_META } from './cardUtils';
 
 interface TrumpSelectModalProps {
@@ -8,6 +9,7 @@ interface TrumpSelectModalProps {
 }
 
 export function TrumpSelectModal({ view, onAction }: TrumpSelectModalProps) {
+  const [reverse, setReverse] = useState(false);
   const bidder = view.players.find((p) => p.seat === view.bidderSeat);
   const isBidder = view.mySeat !== null && view.mySeat === view.bidderSeat;
 
@@ -26,8 +28,44 @@ export function TrumpSelectModal({ view, onAction }: TrumpSelectModalProps) {
         Choose Trump / Mode
       </div>
       <p className="mt-1 text-xs text-slate-400">
-        You won the bid at <b className="text-white">{view.bidAmount}</b>. Pick a hidden trump suit or a special mode.
+        You won the bid at <b className="text-white">{view.bidAmount}</b>. Pick a hidden trump suit or 7th card.
       </p>
+
+      {/* Optional Reverse modifier (applies to Suit or 7th Card; kept hidden until reveal) */}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={reverse}
+        onClick={() => setReverse((prev) => !prev)}
+        className={`mt-3 flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition active:scale-[0.99] ${
+          reverse
+            ? 'border-[#d4af37] bg-[#d4af37]/15 text-[#f3e3a1]'
+            : 'border-white/15 bg-white/[0.04] text-slate-300 hover:border-[#d4af37]/40'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <ArrowLeftRight className={`h-4 w-4 shrink-0 ${reverse ? 'text-[#f3e3a1]' : 'text-slate-400'}`} />
+          <div>
+            <div className="text-xs font-bold leading-tight">Reverse (7 High, J Low)</div>
+            <div className="text-[10px] text-slate-400">
+              Combine with a suit or 7th card · hidden until reveal
+            </div>
+          </div>
+        </div>
+        <span
+          className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition ${
+            reverse
+              ? 'border-[#d4af37] bg-[#d4af37]'
+              : 'border-white/20 bg-slate-800'
+          }`}
+        >
+          <span
+            className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+              reverse ? 'translate-x-[17px]' : 'translate-x-[2px]'
+            }`}
+          />
+        </span>
+      </button>
 
       {/* 4 Hidden Trump Suits */}
       <div className="mt-3 grid grid-cols-4 gap-2">
@@ -37,9 +75,17 @@ export function TrumpSelectModal({ view, onAction }: TrumpSelectModalProps) {
             <button
               key={suit}
               type="button"
-              onClick={() => onAction({ type: 'SELECT_TRUMP', suit })}
-              aria-label={`Select ${meta.label} as hidden trump`}
-              className="card-face card-sheen flex aspect-[3/4] flex-col items-center justify-center gap-0.5 rounded-xl transition hover:-translate-y-1 active:scale-95"
+              onClick={() =>
+                onAction({
+                  type: 'SELECT_TRUMP',
+                  suit,
+                  ...(reverse ? { reverse: true } : {}),
+                })
+              }
+              aria-label={`Select ${meta.label} as hidden trump${reverse ? ' with Reverse' : ''}`}
+              className={`card-face card-sheen flex aspect-[3/4] flex-col items-center justify-center gap-0.5 rounded-xl transition hover:-translate-y-1 active:scale-95 ${
+                reverse ? 'card-gold-frame ring-1 ring-[#d4af37]/70' : ''
+              }`}
             >
               <span className={`text-3xl sm:text-4xl ${meta.textClass}`}>{meta.symbol}</span>
               <span className="text-[9px] font-bold tracking-wide text-slate-700 uppercase">
@@ -50,32 +96,33 @@ export function TrumpSelectModal({ view, onAction }: TrumpSelectModalProps) {
         })}
       </div>
 
-      {/* 3 Special Modes */}
-      <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+      {/* 7th Card (honors Reverse toggle) & Joker (standalone No Trump) */}
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => onAction({ type: 'SELECT_SEVENTH_CARD' })}
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-[#d4af37]/50 bg-[#d4af37]/10 px-2.5 py-2.5 text-center transition hover:bg-[#d4af37]/20 active:scale-[0.98] sm:flex-col sm:gap-1"
+          onClick={() =>
+            onAction({
+              type: 'SELECT_SEVENTH_CARD',
+              ...(reverse ? { reverse: true } : {}),
+            })
+          }
+          className={`flex flex-col items-center justify-center gap-1 rounded-xl border px-3 py-2.5 text-center transition active:scale-[0.98] ${
+            reverse
+              ? 'border-[#d4af37] bg-[#d4af37]/20 hover:bg-[#d4af37]/25'
+              : 'border-[#d4af37]/50 bg-[#d4af37]/10 hover:bg-[#d4af37]/20'
+          }`}
         >
           <Layers className="h-4 w-4 text-[#f3e3a1]" />
-          <span className="text-xs font-bold text-[#f3e3a1]">7th Card</span>
+          <span className="text-xs font-bold text-[#f3e3a1]">
+            7th Card{reverse ? ' + Reverse' : ''}
+          </span>
           <span className="text-[10px] leading-tight text-amber-100/70">Blind trump</span>
         </button>
 
         <button
           type="button"
-          onClick={() => onAction({ type: 'SELECT_REVERSE' })}
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/50 bg-amber-500/10 px-2.5 py-2.5 text-center transition hover:bg-amber-500/20 active:scale-[0.98] sm:flex-col sm:gap-1"
-        >
-          <ArrowLeftRight className="h-4 w-4 text-amber-200" />
-          <span className="text-xs font-bold text-amber-200">Reverse</span>
-          <span className="text-[10px] leading-tight text-amber-100/70">No trump · 7 high</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => onAction({ type: 'SELECT_JOKER' })}
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-violet-400/50 bg-violet-500/10 px-2.5 py-2.5 text-center transition hover:bg-violet-500/20 active:scale-[0.98] sm:flex-col sm:gap-1"
+          className="flex flex-col items-center justify-center gap-1 rounded-xl border border-violet-400/50 bg-violet-500/10 px-3 py-2.5 text-center transition hover:bg-violet-500/20 active:scale-[0.98]"
         >
           <Sparkles className="h-4 w-4 text-violet-200" />
           <span className="text-xs font-bold text-violet-200">Joker</span>
