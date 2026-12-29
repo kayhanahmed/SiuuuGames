@@ -390,18 +390,18 @@
   }
 }
 
-/* Opponent fan card dimensions: large, tactile & balanced against own hand on mobile & desktop */
+/* Opponent fan card dimensions: bold, tactile & clear on both mobile and desktop */
 .fan {
-  --cw: 44px;
-  --ch: 62px;
-  --fan-step: 0.18;
+  --cw: 52px;
+  --ch: 72px;
+  --fan-step: 0.165;
 }
 
 @media (min-width: 640px) {
   .fan {
-    --cw: 72px;
-    --ch: 102px;
-    --fan-step: 0.25;
+    --cw: 74px;
+    --ch: 104px;
+    --fan-step: 0.24;
   }
 }
 
@@ -414,19 +414,19 @@
 }
 
 .trick-slot-top {
-  transform: translate(-50%, calc(-50% - 26px));
+  transform: translate(-50%, calc(-50% - 34px));
 }
 
 .trick-slot-bottom {
-  transform: translate(-50%, calc(-50% + 26px));
+  transform: translate(-50%, calc(-50% + 34px));
 }
 
 .trick-slot-left {
-  transform: translate(calc(-50% - 36px), -50%);
+  transform: translate(calc(-50% - 38px), -50%);
 }
 
 .trick-slot-right {
-  transform: translate(calc(-50% + 36px), -50%);
+  transform: translate(calc(-50% + 38px), -50%);
 }
 
 @media (min-width: 640px) {

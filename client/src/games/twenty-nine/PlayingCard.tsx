@@ -22,7 +22,7 @@ interface PlayingCardProps {
 const SIZE_CLASSES: Record<CardSize, { box: string; index: string; pip: string }> = {
   xs: { box: 'h-10 w-7 rounded-[5px]', index: 'text-[8px]', pip: 'text-sm' },
   sm: { box: 'h-13 w-9 rounded-md', index: 'text-[8.5px]', pip: 'text-base' },
-  md: { box: 'h-[76px] w-[52px] rounded-lg sm:h-24 sm:w-16 sm:rounded-lg', index: 'text-[10.5px] sm:text-xs', pip: 'text-2xl sm:text-3xl' },
+  md: { box: 'h-[100px] w-[70px] rounded-xl sm:h-[108px] sm:w-[74px] sm:rounded-xl', index: 'text-[12px] sm:text-[13px]', pip: 'text-3xl sm:text-3xl' },
   lg: { box: 'h-[104px] w-[70px] rounded-xl sm:h-[124px] sm:w-[86px] sm:rounded-xl', index: 'text-[12px] sm:text-[15px]', pip: 'text-3xl sm:text-4xl' },
   // Sized by the --cw / --ch CSS variables of the surrounding `.fan` container
   fan: { box: 'h-[var(--ch)] w-[var(--cw)] rounded-[6px] sm:rounded-lg', index: 'text-[8px]', pip: 'text-lg' },
