@@ -92,7 +92,11 @@ function quickBidWin(
   state: TwentyNineState,
   winnerSeat: SeatIndex,
   amount: number,
-  trump: { type: 'SELECT_TRUMP'; suit: Suit } | { type: 'SELECT_SEVENTH_CARD' },
+  trump:
+    | { type: 'SELECT_TRUMP'; suit: Suit }
+    | { type: 'SELECT_SEVENTH_CARD' }
+    | { type: 'SELECT_REVERSE' }
+    | { type: 'SELECT_JOKER' },
 ): TwentyNineState {
   let s = state;
   while (s.phase === 'BIDDING') {
@@ -440,8 +444,10 @@ describe('29 Card Game engine', () => {
       expect(s.stake).toBe(2);
       // Defending team cannot Redouble
       expectInvalid(s, 2, { type: 'CALL_REDOUBLE' });
-      // Bidding team calls Redouble -> stake 4
-      s = act(s, 3, { type: 'CALL_REDOUBLE' });
+      // Bidder's partner (Seat 3) CANNOT Redouble (strict bidder-only rule)
+      expectInvalid(s, 3, { type: 'CALL_REDOUBLE' });
+      // Bidder (Seat 1) calls Redouble -> stake 4
+      s = act(s, 1, { type: 'CALL_REDOUBLE' });
       expect(s.stake).toBe(4);
 
       s = readyAll(s);
@@ -702,99 +708,179 @@ describe('29 Card Game engine', () => {
   });
 });
 
-describe('Reverse call', () => {
-  function reverseReadyState(): TwentyNineState {
+describe('TRUMP_SELECT modes (REVERSE & JOKER) and strict PRE_PLAY_CALLS roles', () => {
+  function bidToTrumpSelect(winnerSeat: SeatIndex = 2, amount = 21): TwentyNineState {
     let s = twentyNinePlugin.createInitialState(makePlayers(), {
       decks: [createStandardDeck()],
     });
-    // Seat 2 (Team A) wins the bid and picks hearts. Dealer 0 => Seat 1 leads Trick 1.
-    s = quickBidWin(s, 2, 21, { type: 'SELECT_TRUMP', suit: 'hearts' });
+    while (s.phase === 'BIDDING') {
+      const turn = s.bidding.turnSeat!;
+      if (turn === winnerSeat && s.bidding.highestBid === null) {
+        s = act(s, turn, { type: 'BID', amount });
+      } else {
+        s = act(s, turn, { type: 'PASS' });
+      }
+    }
+    expect(s.phase).toBe('TRUMP_SELECT');
+    expect(s.bidderSeat).toBe(winnerSeat);
     return s;
   }
 
-  it('only lets the bidding team call Reverse during PRE_PLAY_CALLS, once', () => {
-    let s = reverseReadyState();
+  it('allows only the Bidder to select REVERSE or JOKER during TRUMP_SELECT', () => {
+    const s = bidToTrumpSelect(2, 21);
+
+    for (const nonBidder of [0, 1, 3] as SeatIndex[]) {
+      expectInvalid(s, nonBidder, { type: 'SELECT_REVERSE' });
+      expectInvalid(s, nonBidder, { type: 'SELECT_JOKER' });
+      expectInvalid(s, nonBidder, { type: 'SELECT_SEVENTH_CARD' });
+      expectInvalid(s, nonBidder, { type: 'SELECT_TRUMP', suit: 'hearts' });
+    }
+  });
+
+  it('handles SELECT_REVERSE: no trump, flipped ranking (7/K beat J), points unchanged, resets next round', () => {
+    let s = act(bidToTrumpSelect(2, 21), 2, { type: 'SELECT_REVERSE' });
     expect(s.phase).toBe('PRE_PLAY_CALLS');
-
-    // Defending team (Seats 1 & 3) cannot call Reverse
-    expect(expectInvalid(s, 1, { type: 'CALL_REVERSE' })).toMatch(/bidding team/i);
-    expectInvalid(s, 3, { type: 'CALL_REVERSE' });
-
-    // A ready check is cleared when a call is made
-    s = act(s, 1, { type: 'READY_FOR_PLAY' });
-    expect(s.readySeats).toEqual([1]);
-
-    // Bidding team partner (Seat 0) can call it
-    s = act(s, 0, { type: 'CALL_REVERSE' });
+    expect(s.trumpMode).toBe('REVERSE');
+    expect(s.hiddenTrumpSuit).toBeNull();
     expect(s.isReverse).toBe(true);
-    expect(s.readySeats).toEqual([]);
-    expect(s.roundLog.some((e) => /called Reverse/.test(e.message))).toBe(true);
+    expect(s.roundLog.some((e) => /REVERSE/.test(e.message))).toBe(true);
 
-    // Cannot call twice
-    expectInvalid(s, 2, { type: 'CALL_REVERSE' });
-
-    // Visible in every player's view (public information)
     for (const id of ['p0', 'p1', 'p2', 'p3']) {
       const v = twentyNinePlugin.getPlayerView(s, id);
+      expect(v.trump.mode).toBe('REVERSE');
+      expect(v.trump.noTrump).toBe(true);
       expect(v.isReverse).toBe(true);
-      expect(v.prePlay.isReverse).toBe(true);
+      expect(v.canRevealTrump).toBe(false);
     }
 
-    // Cannot be called once play has started
     s = readyAll(s);
-    expect(s.phase).toBe('PLAYING');
-    expectInvalid(s, 2, { type: 'CALL_REVERSE' });
-  });
+    // Dealer 0 => Seat 1 leads hearts
+    s = act(s, 1, { type: 'PLAY_CARD', card: c('J', 'hearts') }); // 3 pts
+    s = act(s, 2, { type: 'PLAY_CARD', card: c('K', 'hearts') }); // beats J under Reverse!
+    // Seat 3 is void in hearts -> still cannot reveal trump (no trump in Reverse)
+    expect(twentyNinePlugin.getPlayerView(s, 'p3').canRevealTrump).toBe(false);
+    expectInvalid(s, 3, { type: 'REVEAL_TRUMP' });
+    s = act(s, 3, { type: 'PLAY_CARD', card: c('J', 'clubs') }); // 3 pts, off-suit cannot cut
+    s = act(s, 0, { type: 'PLAY_CARD', card: c('7', 'spades') });
 
-  it('can be combined with Double/Redouble and Single Hand clears it', () => {
-    let s = reverseReadyState();
-    s = act(s, 3, { type: 'CALL_DOUBLE' });
-    s = act(s, 2, { type: 'CALL_REVERSE' });
-    s = act(s, 0, { type: 'CALL_REDOUBLE' });
-    expect(s.isReverse).toBe(true);
-    expect(s.stake).toBe(4);
+    expect(s.completedTricks[0].winnerSeat).toBe(2);
+    expect(s.completedTricks[0].winnerTeam).toBe('A');
+    expect(s.completedTricks[0].points).toBe(6); // J=3 + J=3 unchanged!
 
-    s = act(s, 1, { type: 'CALL_SINGLE_HAND' });
-    expect(s.isReverse).toBe(false);
-    expect(s.singleHandSeat).toBe(1);
-    expect(s.stake).toBe(3);
-  });
-
-  it('flips the trick winner (K beats J in the led suit) but keeps card points', () => {
-    const play = (state: TwentyNineState): TwentyNineState => {
-      let s = readyAll(state);
-      s = act(s, 1, { type: 'PLAY_CARD', card: c('J', 'hearts') }); // 3 pts, led hearts
-      s = act(s, 2, { type: 'PLAY_CARD', card: c('K', 'hearts') }); // must follow hearts
-      s = act(s, 3, { type: 'PLAY_CARD', card: c('7', 'clubs') });
-      s = act(s, 0, { type: 'PLAY_CARD', card: c('7', 'spades') });
-      return s;
-    };
-
-    const normal = play(reverseReadyState());
-    expect(normal.completedTricks[0].winnerSeat).toBe(1); // J > K normally
-    expect(normal.completedTricks[0].points).toBe(3);
-
-    const reversed = play(act(reverseReadyState(), 2, { type: 'CALL_REVERSE' }));
-    expect(reversed.completedTricks[0].winnerSeat).toBe(2); // K beats J when reversed
-    expect(reversed.completedTricks[0].winnerTeam).toBe('A');
-    expect(reversed.completedTricks[0].points).toBe(3); // points unchanged
-    expect(reversed.roundCardPoints).toEqual({ A: 3, B: 0 });
-    expect(reversed.turnSeat).toBe(2); // winner leads next trick
-  });
-
-  it('keeps the 29-point total and records Reverse in the round result', () => {
-    let s = act(reverseReadyState(), 0, { type: 'CALL_REVERSE' });
-    s = readyAll(s);
     s = playFullRoundWithFirstLegal(s);
-
     expect(s.phase).toBe('ROUND_OVER');
-    const result = s.lastRoundResult!;
-    expect(result.isReverse).toBe(true);
-    expect(result.biddingTeamPoints + result.defendingTeamPoints).toBe(29);
-    expect(twentyNinePlugin.getPlayerView(s, 'p0').lastRoundResult?.isReverse).toBe(true);
+    expect(s.lastRoundResult?.trumpMode).toBe('REVERSE');
+    expect(s.lastRoundResult?.isReverse).toBe(true);
+    expect(
+      s.lastRoundResult!.biddingTeamPoints + s.lastRoundResult!.defendingTeamPoints,
+    ).toBe(29);
 
-    // Next round starts with Reverse cleared
     s = act(s, 0, { type: 'NEXT_ROUND' });
     expect(s.isReverse).toBe(false);
+    expect(s.trumpMode).toBeNull();
+  });
+
+  it('handles SELECT_JOKER: no trump, normal ranking (J beats K), off-suit cannot cut', () => {
+    let s = act(bidToTrumpSelect(2, 21), 2, { type: 'SELECT_JOKER' });
+    expect(s.phase).toBe('PRE_PLAY_CALLS');
+    expect(s.trumpMode).toBe('JOKER');
+    expect(s.hiddenTrumpSuit).toBeNull();
+    expect(s.isReverse).toBe(false);
+    expect(s.roundLog.some((e) => /JOKER/.test(e.message))).toBe(true);
+
+    for (const id of ['p0', 'p1', 'p2', 'p3']) {
+      const v = twentyNinePlugin.getPlayerView(s, id);
+      expect(v.trump.mode).toBe('JOKER');
+      expect(v.trump.noTrump).toBe(true);
+      expect(v.isReverse).toBe(false);
+      expect(v.canRevealTrump).toBe(false);
+    }
+
+    s = readyAll(s);
+    s = act(s, 1, { type: 'PLAY_CARD', card: c('J', 'hearts') }); // 3 pts, wins normally
+    s = act(s, 2, { type: 'PLAY_CARD', card: c('K', 'hearts') });
+    expectInvalid(s, 3, { type: 'REVEAL_TRUMP' });
+    s = act(s, 3, { type: 'PLAY_CARD', card: c('J', 'clubs') }); // off-suit J cannot win
+    s = act(s, 0, { type: 'PLAY_CARD', card: c('J', 'spades') });
+
+    expect(s.completedTricks[0].winnerSeat).toBe(1);
+    expect(s.completedTricks[0].winnerTeam).toBe('B');
+    expect(s.completedTricks[0].points).toBe(9);
+
+    s = playFullRoundWithFirstLegal(s);
+    expect(s.phase).toBe('ROUND_OVER');
+    expect(s.lastRoundResult?.trumpMode).toBe('JOKER');
+    expect(s.lastRoundResult?.isReverse).toBe(false);
+  });
+
+  it('enforces strict PRE_PLAY_CALLS role permissions and availableCalls view flags', () => {
+    // Seat 2 (Team A) is Bidder; Seat 0 is Bidder's partner; Seats 1 & 3 are Defenders.
+    let s = act(bidToTrumpSelect(2, 20), 2, { type: 'SELECT_TRUMP', suit: 'hearts' });
+    expect(s.phase).toBe('PRE_PLAY_CALLS');
+
+    // Before Double:
+    // Bidder (2): cannot Double, cannot Single Hand, cannot Redouble yet
+    expect(twentyNinePlugin.getPlayerView(s, 'p2').availableCalls).toEqual({
+      double: false,
+      redouble: false,
+      singleHand: false,
+    });
+    expectInvalid(s, 2, { type: 'CALL_DOUBLE' });
+    expectInvalid(s, 2, { type: 'CALL_SINGLE_HAND' });
+    expectInvalid(s, 2, { type: 'CALL_REDOUBLE' });
+
+    // Bidder's partner (0): Single Hand ONLY
+    expect(twentyNinePlugin.getPlayerView(s, 'p0').availableCalls).toEqual({
+      double: false,
+      redouble: false,
+      singleHand: true,
+    });
+    expectInvalid(s, 0, { type: 'CALL_DOUBLE' });
+    expectInvalid(s, 0, { type: 'CALL_REDOUBLE' });
+
+    // Defenders (1 & 3): Double OR Single Hand
+    for (const def of [1, 3] as SeatIndex[]) {
+      expect(twentyNinePlugin.getPlayerView(s, `p${def}`).availableCalls).toEqual({
+        double: true,
+        redouble: false,
+        singleHand: true,
+      });
+      expectInvalid(s, def, { type: 'CALL_REDOUBLE' });
+    }
+
+    // Defender Seat 1 calls Double -> stake 2
+    s = act(s, 1, { type: 'CALL_DOUBLE' });
+    expect(s.stake).toBe(2);
+
+    // After Double:
+    // Bidder (2) can NOW Redouble (and still cannot Double or Single Hand)
+    expect(twentyNinePlugin.getPlayerView(s, 'p2').availableCalls).toEqual({
+      double: false,
+      redouble: true,
+      singleHand: false,
+    });
+    // Bidder's partner (0) STILL cannot Redouble!
+    expect(twentyNinePlugin.getPlayerView(s, 'p0').availableCalls).toEqual({
+      double: false,
+      redouble: false,
+      singleHand: true,
+    });
+    expectInvalid(s, 0, { type: 'CALL_REDOUBLE' });
+
+    // Defenders can still Single Hand, not Double again or Redouble
+    expect(twentyNinePlugin.getPlayerView(s, 'p3').availableCalls).toEqual({
+      double: false,
+      redouble: false,
+      singleHand: true,
+    });
+
+    // Bidder calls Redouble -> stake 4
+    s = act(s, 2, { type: 'CALL_REDOUBLE' });
+    expect(s.stake).toBe(4);
+    expect(twentyNinePlugin.getPlayerView(s, 'p2').availableCalls).toEqual({
+      double: false,
+      redouble: false,
+      singleHand: false,
+    });
   });
 });

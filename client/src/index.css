@@ -28,13 +28,17 @@
   border-radius: 9999px;
 }
 
-/* ---------- Private-club card salon theme ---------- */
+/* ---------- Warm late-night friends' lounge / adda backdrop ---------- */
 
 .salon-bg {
   background:
-    repeating-linear-gradient(45deg, rgba(212, 175, 55, 0.018) 0 2px, transparent 2px 6px),
-    radial-gradient(ellipse at 50% 35%, #0d2a25 0%, #0b2420 28%, #071614 58%, #050a0c 100%);
-  background-color: #071312;
+    radial-gradient(circle at 12% 14%, rgba(224, 152, 62, 0.20) 0%, rgba(224, 152, 62, 0.04) 28%, transparent 52%),
+    radial-gradient(circle at 88% 82%, rgba(196, 108, 44, 0.16) 0%, rgba(196, 108, 44, 0.03) 30%, transparent 55%),
+    radial-gradient(circle at 84% 16%, rgba(235, 178, 92, 0.11) 0%, transparent 38%),
+    radial-gradient(ellipse at 50% 48%, rgba(112, 72, 38, 0.26) 0%, transparent 62%),
+    repeating-linear-gradient(90deg, rgba(255, 210, 150, 0.015) 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at 50% 45%, #1d130d 0%, #120b07 52%, #070504 100%);
+  background-color: #100a07;
 }
 
 .salon-table {
@@ -219,16 +223,58 @@
     inset 0 0 0 1px rgba(0, 0, 0, 0.45);
 }
 
-/* Opponent fan card dimensions (2x the old mini stacks) */
+/* Opponent fan card dimensions (roughly 2x the original mini stacks) */
 .fan {
-  --cw: 44px;
-  --ch: 64px;
+  --cw: 38px;
+  --ch: 54px;
 }
 
 @media (min-width: 640px) {
   .fan {
-    --cw: 64px;
-    --ch: 92px;
+    --cw: 58px;
+    --ch: 84px;
+  }
+}
+
+/* ---------- Tight centered trick slots ---------- */
+
+.trick-slot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+.trick-slot-top {
+  transform: translate(-50%, calc(-50% - 24px));
+}
+
+.trick-slot-bottom {
+  transform: translate(-50%, calc(-50% + 24px));
+}
+
+.trick-slot-left {
+  transform: translate(calc(-50% - 44px), -50%);
+}
+
+.trick-slot-right {
+  transform: translate(calc(-50% + 44px), -50%);
+}
+
+@media (min-width: 640px) {
+  .trick-slot-top {
+    transform: translate(-50%, calc(-50% - 34px));
+  }
+
+  .trick-slot-bottom {
+    transform: translate(-50%, calc(-50% + 34px));
+  }
+
+  .trick-slot-left {
+    transform: translate(calc(-50% - 58px), -50%);
+  }
+
+  .trick-slot-right {
+    transform: translate(calc(-50% + 58px), -50%);
   }
 }
 

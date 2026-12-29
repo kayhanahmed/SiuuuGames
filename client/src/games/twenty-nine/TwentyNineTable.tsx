@@ -70,12 +70,12 @@ function Plaque({ info, isTurn, isSelf = false, online, compact = false }: Plaqu
   return (
     <div
       className={`salon-glass flex gap-1 text-xs ${
-        compact ? 'max-w-[104px] flex-col items-center rounded-2xl px-2 py-1' : 'items-center rounded-full px-3 py-1.5'
+        compact ? 'max-w-[92px] flex-col items-center rounded-2xl px-2 py-1' : 'items-center rounded-full px-3 py-1.5'
       } ${isTurn ? 'turn-pulse' : ''}`}
     >
       <div className="flex items-center justify-center gap-1">
         {info.isBidder && <Crown className="h-3.5 w-3.5 shrink-0 text-[#d4af37]" aria-label="Bidder" />}
-        <span className={`truncate font-semibold text-white ${compact ? 'max-w-[70px]' : 'max-w-[96px]'}`}>
+        <span className={`truncate font-semibold text-white ${compact ? 'max-w-[66px]' : 'max-w-[96px]'}`}>
           {info.nickname}
           {isSelf && <span className="ml-1 text-[10px] font-normal text-slate-400">(you)</span>}
         </span>
@@ -99,17 +99,17 @@ function Plaque({ info, isTurn, isSelf = false, online, compact = false }: Plaqu
 /** Centered panel layered over the felt (does not block the player's hand below the table). */
 function TableOverlay({ children }: { children: ReactNode }) {
   return (
-    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-1 sm:p-4">
+    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-2 sm:p-4">
       <div className="pointer-events-auto flex max-h-full w-full justify-center overflow-y-auto">{children}</div>
     </div>
   );
 }
 
 const TRICK_SLOT_CLASS: Record<RelativePosition, string> = {
-  bottom: 'bottom-0 left-1/2 -translate-x-1/2',
-  top: 'top-0 left-1/2 -translate-x-1/2',
-  left: 'left-0 top-1/2 -translate-y-1/2',
-  right: 'right-0 top-1/2 -translate-y-1/2',
+  bottom: 'trick-slot trick-slot-bottom',
+  top: 'trick-slot trick-slot-top',
+  left: 'trick-slot trick-slot-left',
+  right: 'trick-slot trick-slot-right',
 };
 
 export function TwentyNineTable({
@@ -163,7 +163,8 @@ export function TwentyNineTable({
   const nameAt = (seat: SeatIndex) => view.players.find((p) => p.seat === seat)?.nickname ?? `Seat ${seat}`;
 
   const showTrickArea = playing || summaryOpen;
-  const showStatusColumn = playing && (view.isReverse || view.mustPlayTrump || view.canRevealTrump);
+  const showModeBadge = playing && (view.isReverse || view.trump.mode === 'JOKER');
+  const showStatusColumn = playing && (showModeBadge || view.mustPlayTrump || view.canRevealTrump);
 
   return (
     <div className="salon-bg flex min-h-screen flex-col gap-2 px-2 py-2 sm:px-4">
@@ -232,12 +233,12 @@ export function TwentyNineTable({
       <ScoreHud view={view} />
 
       {/* Oval card table */}
-      <div className="flex flex-1 items-center justify-center py-1">
+      <div className="flex flex-1 items-center justify-center px-1 py-1 sm:px-3">
         <div className="table-stage">
           <div className="table-trim">
             <div className="table-felt">
               {/* Top player (partner) */}
-              <div className="absolute top-[5%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2">
+              <div className="absolute top-[3%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5">
                 {topInfo && (
                   <>
                     <Plaque info={topInfo} isTurn={view.turnSeat === topInfo.seat} online={isOnline(topInfo.playerId)} />
@@ -246,8 +247,8 @@ export function TwentyNineTable({
                 )}
               </div>
 
-              {/* Left opponent */}
-              <div className="absolute top-1/2 left-[2.5%] z-10 flex -translate-y-1/2 flex-col items-center gap-2">
+              {/* Left opponent (tucked cleanly inside the rail) */}
+              <div className="absolute top-1/2 left-[3%] z-10 flex -translate-y-1/2 flex-col items-center gap-1.5">
                 {leftInfo && (
                   <>
                     <Plaque
@@ -261,8 +262,8 @@ export function TwentyNineTable({
                 )}
               </div>
 
-              {/* Right opponent */}
-              <div className="absolute top-1/2 right-[2.5%] z-10 flex -translate-y-1/2 flex-col items-center gap-2">
+              {/* Right opponent (tucked cleanly inside the rail) */}
+              <div className="absolute top-1/2 right-[3%] z-10 flex -translate-y-1/2 flex-col items-center gap-1.5">
                 {rightInfo && (
                   <>
                     <Plaque
@@ -293,22 +294,22 @@ export function TwentyNineTable({
                 )}
               </div>
 
-              {/* Trump card slot: centre-left on wide tables, top-left corner on phones */}
-              <div className="absolute top-[14%] left-[16%] z-10 sm:top-1/2 sm:left-[19%] sm:-translate-y-1/2">
+              {/* Physical Trump / Mode card slot */}
+              <div className="absolute top-[15%] left-[12%] z-10 sm:top-[16%] sm:left-[18%]">
                 <TrumpCardSlot view={view} />
               </div>
 
-              {/* Chaka score cards on opposite corners */}
-              <div className="absolute right-[16%] top-[14%] z-10">
+              {/* Traditional two-card overlapping Chaka score stacks */}
+              <div className="absolute top-[15%] right-[12%] z-10 sm:top-[16%] sm:right-[18%]">
                 <ScoreCard team="B" score={view.matchScores.B} highlight={view.myTeam === 'B'} />
               </div>
-              <div className="absolute bottom-[14%] left-[16%] z-10">
+              <div className="absolute bottom-[13%] left-[12%] z-10 sm:bottom-[15%] sm:left-[18%]">
                 <ScoreCard team="A" score={view.matchScores.A} highlight={view.myTeam === 'A'} />
               </div>
 
               {/* Last trick peek (bottom-right corner) */}
               {playing && view.lastCompletedTrick && (
-                <div className="absolute right-[16%] bottom-[14%] z-20">
+                <div className="absolute right-[12%] bottom-[13%] z-30 sm:right-[18%] sm:bottom-[15%]">
                   <button
                     type="button"
                     onClick={() => setShowLastTrick((v) => !v)}
@@ -318,7 +319,7 @@ export function TwentyNineTable({
                     Last Trick
                   </button>
                   {showLastTrick && (
-                    <div className="salon-glass absolute right-0 bottom-9 w-56 rounded-xl p-2">
+                    <div className="salon-glass absolute right-0 bottom-9 z-40 w-56 rounded-xl p-2">
                       <div className="mb-1 text-[11px] text-slate-300">
                         Trick {view.lastCompletedTrick.trickNumber} · won by{' '}
                         <b className="text-[#f3e3a1]">{nameAt(view.lastCompletedTrick.winnerSeat)}</b> (+
@@ -341,34 +342,45 @@ export function TwentyNineTable({
                 </div>
               )}
 
-              {/* Centre trick area */}
+              {/* Strictly centered trick play area (never collides with player hands) */}
               {showTrickArea && (
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div className="relative h-[236px] w-[200px] sm:h-60 sm:w-72">
-                    {view.currentTrick.plays.map((play) => (
-                      <div
-                        key={`${view.trickNumber}-${play.seat}`}
-                        className={`absolute ${TRICK_SLOT_CLASS[getRelativePosition(play.seat, perspective)]}`}
-                      >
-                        <PlayingCard card={play.card} size="md" animateEnter />
-                      </div>
-                    ))}
-                    {view.currentTrick.plays.length === 0 && playing && (
-                      <div className="absolute inset-0 flex items-center justify-center text-center text-xs text-slate-300/70">
+                <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 h-[180px] w-[180px] -translate-x-1/2 -translate-y-1/2 sm:h-[210px] sm:w-[220px]">
+                  {view.currentTrick.plays.map((play, idx) => (
+                    <div
+                      key={`${view.trickNumber}-${play.seat}`}
+                      className={TRICK_SLOT_CLASS[getRelativePosition(play.seat, perspective)]}
+                      style={{ zIndex: 10 + idx }}
+                    >
+                      <PlayingCard card={play.card} size="md" animateEnter />
+                    </div>
+                  ))}
+                  {view.currentTrick.plays.length === 0 && playing && (
+                    <div className="absolute inset-0 flex items-center justify-center rounded-full border border-dashed border-[#d4af37]/20 text-center text-xs text-slate-200/75">
+                      <span>
                         Trick {view.trickNumber}
-                        {view.turnSeat !== null ? ` · ${nameAt(view.turnSeat)} leads` : ''}
-                      </div>
-                    )}
-                  </div>
+                        {view.turnSeat !== null && (
+                          <>
+                            <br />
+                            {nameAt(view.turnSeat)} leads
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 
               {/* Play-state callouts */}
               {showStatusColumn && (
-                <div className="absolute bottom-[19%] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
+                <div className="absolute bottom-[17%] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-[15%]">
                   {view.isReverse && (
-                    <span className="turn-pulse rounded-full border border-[#d4af37] bg-[#d4af37]/20 px-3 py-0.5 text-[11px] font-extrabold tracking-widest whitespace-nowrap text-[#f3e3a1]">
+                    <span className="turn-pulse rounded-full border border-[#d4af37] bg-[#d4af37]/20 px-3 py-0.5 text-[10px] font-extrabold tracking-widest whitespace-nowrap text-[#f3e3a1] sm:text-[11px]">
                       REVERSE · 7 high, J low
+                    </span>
+                  )}
+                  {!view.isReverse && view.trump.mode === 'JOKER' && (
+                    <span className="rounded-full border border-violet-300/60 bg-violet-500/20 px-3 py-0.5 text-[10px] font-extrabold tracking-widest whitespace-nowrap text-violet-100 sm:text-[11px]">
+                      JOKER · No Trump
                     </span>
                   )}
                   {view.mustPlayTrump && (

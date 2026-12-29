@@ -39,6 +39,8 @@ import {
   findTrumpPairHolder,
   getBidOrder,
   getLegalCards,
+  getPrePlayRole,
+  isNoTrumpMode,
   nextActiveSeat,
   nextSeat,
   oppositeTeam,
@@ -376,6 +378,7 @@ function finalizeRound(
     tricksWon: { ...state.tricksWon },
     stake: state.stake,
     isReverse: state.isReverse,
+    trumpMode: state.trumpMode,
     scoreDelta,
     succeeded,
     pairBonus: state.pairBonus ? { ...state.pairBonus } : null,
@@ -605,28 +608,28 @@ export function validateAction(
       if (state.bidderSeat === null) {
         return { valid: false, reason: 'No bidder found for this round.' };
       }
-      const biddingTeam = state.players[state.bidderSeat].team;
-      if (player.team !== biddingTeam) {
-        return { valid: false, reason: 'Only the bidding team can call Redouble.' };
+      if (seat !== state.bidderSeat) {
+        return { valid: false, reason: 'Only the bidder can call Redouble.' };
       }
       return { valid: true };
     }
 
-    case 'CALL_REVERSE': {
-      if (state.phase !== 'PRE_PLAY_CALLS') {
-        return { valid: false, reason: 'Reverse can only be called before Trick 1.' };
+    case 'SELECT_REVERSE': {
+      if (state.phase !== 'TRUMP_SELECT') {
+        return { valid: false, reason: 'Trump selection is not active.' };
       }
-      if (state.singleHandSeat !== null) {
-        return { valid: false, reason: 'Cannot call Reverse in a Single Hand.' };
+      if (state.bidderSeat !== seat) {
+        return { valid: false, reason: 'Only the bidder can choose Reverse.' };
       }
-      if (state.isReverse) {
-        return { valid: false, reason: 'Reverse has already been called.' };
+      return { valid: true };
+    }
+
+    case 'SELECT_JOKER': {
+      if (state.phase !== 'TRUMP_SELECT') {
+        return { valid: false, reason: 'Trump selection is not active.' };
       }
-      if (state.bidderSeat === null) {
-        return { valid: false, reason: 'No bidder found for this round.' };
-      }
-      if (player.team !== state.players[state.bidderSeat].team) {
-        return { valid: false, reason: 'Only the bidding team can call Reverse.' };
+      if (state.bidderSeat !== seat) {
+        return { valid: false, reason: 'Only the bidder can choose Joker.' };
       }
       return { valid: true };
     }
@@ -637,6 +640,9 @@ export function validateAction(
       }
       if (state.singleHandSeat !== null) {
         return { valid: false, reason: 'Single Hand has already been declared.' };
+      }
+      if (state.bidderSeat !== null && getPrePlayRole(seat, state.bidderSeat) === 'BIDDER') {
+        return { valid: false, reason: 'The bidder cannot call Single Hand.' };
       }
       return { valid: true };
     }
@@ -660,6 +666,9 @@ export function validateAction(
       }
       if (state.singleHandSeat !== null) {
         return { valid: false, reason: 'There is no trump in a Single Hand.' };
+      }
+      if (state.hiddenTrumpSuit === null) {
+        return { valid: false, reason: 'There is no trump to reveal this round.' };
       }
       if (state.trumpRevealed) {
         return { valid: false, reason: 'Trump is already revealed.' };
@@ -871,13 +880,28 @@ export function applyAction(
       return state;
     }
 
-    case 'CALL_REVERSE': {
+    case 'SELECT_REVERSE': {
+      state.trumpMode = 'REVERSE';
+      state.hiddenTrumpSuit = null;
+      state.seventhCard = null;
       state.isReverse = true;
-      state.readySeats = [];
       addLog(
         state,
-        `${player.nickname} (Team ${player.team}) called Reverse! Card strength is flipped: 7 is highest, J is lowest (points unchanged).`,
+        `${player.nickname} (Seat ${seat}) chose REVERSE: no trump, card strength flipped (7 highest, J lowest; points unchanged).`,
       );
+      runDealTwo(state);
+      return state;
+    }
+
+    case 'SELECT_JOKER': {
+      state.trumpMode = 'JOKER';
+      state.hiddenTrumpSuit = null;
+      state.seventhCard = null;
+      addLog(
+        state,
+        `${player.nickname} (Seat ${seat}) chose JOKER: no trump, normal card ranking (J highest).`,
+      );
+      runDealTwo(state);
       return state;
     }
 
@@ -1121,6 +1145,7 @@ export function getPlayerView(state: TwentyNineState, playerId: string): TwentyN
     state.phase === 'PLAYING' &&
     isMyTurn &&
     state.singleHandSeat === null &&
+    state.hiddenTrumpSuit !== null &&
     !state.trumpRevealed &&
     ledSuit !== null &&
     !myHand.some((card) => card.suit === ledSuit);
@@ -1131,6 +1156,9 @@ export function getPlayerView(state: TwentyNineState, playerId: string): TwentyN
       : [];
 
   const { minValidBid, canMatch } = getBiddingLimits(state);
+
+  const canCall = (type: 'CALL_DOUBLE' | 'CALL_REDOUBLE' | 'CALL_SINGLE_HAND'): boolean =>
+    state.phase === 'PRE_PLAY_CALLS' && validateAction(state, playerId, { type }).valid;
 
   return {
     gameId: 'twenty-nine',
@@ -1156,8 +1184,14 @@ export function getPlayerView(state: TwentyNineState, playerId: string): TwentyN
     bidAmount: state.bidAmount,
     effectiveTarget: state.effectiveTarget,
     isReverse: state.isReverse,
+    availableCalls: {
+      double: canCall('CALL_DOUBLE'),
+      redouble: canCall('CALL_REDOUBLE'),
+      singleHand: canCall('CALL_SINGLE_HAND'),
+    },
     trump: {
       mode: state.trumpMode,
+      noTrump: isNoTrumpMode(state.trumpMode) || state.singleHandSeat !== null,
       revealed: state.trumpRevealed,
       revealedSuit,
       privateSuit,

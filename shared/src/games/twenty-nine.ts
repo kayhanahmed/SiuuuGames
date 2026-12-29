@@ -21,16 +21,17 @@ export type TwentyNinePhase =
   | 'ROUND_OVER'
   | 'MATCH_OVER';
 
-export type TrumpSelectionMode = 'SUIT' | 'SEVENTH_CARD';
+export type TrumpSelectionMode = 'SUIT' | 'SEVENTH_CARD' | 'REVERSE' | 'JOKER';
 
 export type TwentyNineAction =
   | { type: 'BID'; amount: number }
   | { type: 'PASS' }
   | { type: 'SELECT_TRUMP'; suit: Suit }
   | { type: 'SELECT_SEVENTH_CARD' }
+  | { type: 'SELECT_REVERSE' }
+  | { type: 'SELECT_JOKER' }
   | { type: 'CALL_DOUBLE' }
   | { type: 'CALL_REDOUBLE' }
-  | { type: 'CALL_REVERSE' }
   | { type: 'CALL_SINGLE_HAND' }
   | { type: 'READY_FOR_PLAY' }
   | { type: 'REVEAL_TRUMP' }
@@ -105,6 +106,8 @@ export interface TwentyNinePrePlayView {
 
 export interface TwentyNineTrumpView {
   mode: TrumpSelectionMode | null;
+  /** True for REVERSE / JOKER rounds and Single Hand: nothing to reveal, no trump suit. */
+  noTrump: boolean;
   revealed: boolean;
   revealedSuit: Suit | null;
   privateSuit: Suit | null;
@@ -116,6 +119,7 @@ export interface TwentyNineTrumpView {
 export interface TwentyNineRoundResult {
   roundNumber: number;
   mode: 'STANDARD' | 'DOUBLE' | 'REDOUBLE' | 'SINGLE_HAND';
+  trumpMode: TrumpSelectionMode | null;
   scoringTeam: TeamId;
   bidAmount: number | null;
   effectiveTarget: number | null;
@@ -128,6 +132,12 @@ export interface TwentyNineRoundResult {
   scoreDelta: number;
   succeeded: boolean;
   pairBonus: PairBonusInfo | null;
+}
+
+export interface TwentyNineAvailableCalls {
+  double: boolean;
+  redouble: boolean;
+  singleHand: boolean;
 }
 
 export interface TwentyNinePlayerView {
@@ -145,6 +155,8 @@ export interface TwentyNinePlayerView {
   bidAmount: number | null;
   effectiveTarget: number | null;
   isReverse: boolean;
+  /** Pre-play calls this viewer may make right now (server-validated). */
+  availableCalls: TwentyNineAvailableCalls;
   trump: TwentyNineTrumpView;
   prePlay: TwentyNinePrePlayView;
   trickNumber: number;

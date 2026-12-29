@@ -1,4 +1,4 @@
-import type { Card, SeatIndex, Suit, TeamId, TrickPlay } from '@siuuugames/shared';
+import type { Card, SeatIndex, Suit, TeamId, TrickPlay, TrumpSelectionMode } from '@siuuugames/shared';
 import { RANK_STRENGTH, REVERSE_RANK_STRENGTH } from './deck.js';
 
 export const MIN_BID = 16;
@@ -18,6 +18,20 @@ export function partnerSeat(seat: SeatIndex): SeatIndex {
 
 export function oppositeTeam(team: TeamId): TeamId {
   return team === 'A' ? 'B' : 'A';
+}
+
+export type PrePlayRole = 'BIDDER' | 'BIDDER_PARTNER' | 'DEFENDER';
+
+/** Who a seat is relative to the bidder; drives strict PRE_PLAY_CALLS permissions. */
+export function getPrePlayRole(seat: SeatIndex, bidderSeat: SeatIndex): PrePlayRole {
+  if (seat === bidderSeat) return 'BIDDER';
+  if (seat === partnerSeat(bidderSeat)) return 'BIDDER_PARTNER';
+  return 'DEFENDER';
+}
+
+/** REVERSE and JOKER rounds are played with no trump suit at all. */
+export function isNoTrumpMode(mode: TrumpSelectionMode | null): boolean {
+  return mode === 'REVERSE' || mode === 'JOKER';
 }
 
 export function nextActiveSeat(seat: SeatIndex, foldedSeat: SeatIndex | null): SeatIndex {

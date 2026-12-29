@@ -37,6 +37,10 @@ export function ScoreHud({ view }: ScoreHudProps) {
     trumpBadge = <span className="text-slate-400">—</span>;
   } else if (singleHand) {
     trumpBadge = <span className="text-[#e9d58a]">No Trump (Solo)</span>;
+  } else if (trump.mode === 'REVERSE') {
+    trumpBadge = <span className="font-bold text-amber-200">Reverse · No Trump</span>;
+  } else if (trump.mode === 'JOKER') {
+    trumpBadge = <span className="font-bold text-violet-200">Joker · No Trump</span>;
   } else if (trump.revealed && trump.revealedSuit) {
     const meta = SUIT_META[trump.revealedSuit];
     trumpBadge = (

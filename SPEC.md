@@ -74,20 +74,20 @@ export interface GamePlugin<TState, TAction, TPlayerView> {
    * Players can **Bid** (higher than current highest bid, or match if holding priority in sequential bidding) or **Pass**.
    * If all 4 players pass without a bid, auto-redeal.
    * Highest bidder becomes the **Bidder** (Declarer).
-3. **Trump Selection (`TRUMP_SELECT`):**
-   * The Bidder secretly selects either:
-     * A specific **Trump Suit** (`spades` | `hearts` | `diamonds` | `clubs`), **OR**
-     * **Seventh Card** — the 7th card dealt to the Bidder (3rd card of their second 4-card deal) automatically determines the hidden trump suit.
-   * The trump suit stays hidden on the server until revealed during trick play.
+3. **Trump / Mode Selection (`TRUMP_SELECT`):**
+   * Only the **Bidder** chooses ONE of 4 modes:
+     * **Trump Suit** (`spades` | `hearts` | `diamonds` | `clubs`): hidden trump suit until revealed during trick play.
+     * **Seventh Card:** the 7th card dealt to the Bidder (3rd card of their second 4-card deal) automatically determines the hidden trump suit.
+     * **Reverse:** round played with **no trump** and reversed card ranking (`7 > 8 > Q > K > 10 > A > 9 > J`; card point values stay unchanged). Announced immediately.
+     * **Joker:** round played with **no trump** and normal card ranking (`J > 9 > A > 10 > K > Q > 8 > 7`). Announced immediately.
 4. **Second Deal (`DEAL_2`):**
    * Deal the remaining 4 cards to each player (8 cards total).
    * **Auto-Redeal Check #2:** Automatically redeal if any player has **0 points across all 8 cards** OR holds **all 4 Jacks**.
 5. **Pre-Play Calls (`PRE_PLAY_CALLS`):**
-   * Short interactive phase before Trick 1 begins (players can confirm "Ready / Play" or make a call):
-     * **Double:** Either player on the defending team may call **Double** (round stake becomes ±2 game points).
-     * **Redouble:** If Doubled, either player on the bidding team may call **Redouble** (round stake becomes ±4 game points).
-     * **Reverse:** The bidding team may call **Reverse** (not available in Single Hand). For that round only, the trick-winning order is flipped to `7 > 8 > Q > K > 10 > A > 9 > J` (applies to the led suit and to trump). Card point values are unchanged (J=3, 9=2, A=1, 10=1, rest 0) and Reverse can be combined with Double/Redouble.
-     * **Single Hand:** Any player may declare **Single Hand** (solo 1v2 play with no trump; their partner's cards are folded/inactive; the solo player must win **all 8 tricks** for ±3 game points).
+   * Short interactive phase before Trick 1 begins (players can confirm "Ready / Play" or make a permitted call):
+     * **Defenders (opposing team):** may call **Double** (round stake becomes ±2 game points) or **Single Hand** (solo 1v2 play with no trump; their partner's cards are folded/inactive; the solo player must win **all 8 tricks** for ±3 game points).
+     * **Bidder's partner:** may call **Single Hand** only (cannot Double or Redouble).
+     * **Bidder (who set trump):** may **only** call **Redouble** (round stake becomes ±4 game points, only if a defender called Double; cannot Double or Single Hand).
 6. **Trick Play (`PLAYING`):**
    * 8 tricks total. Player next to the dealer leads Trick 1; each trick's winner leads the next.
    * **Follow Suit:** Players must play a card of the led suit if they hold one.
