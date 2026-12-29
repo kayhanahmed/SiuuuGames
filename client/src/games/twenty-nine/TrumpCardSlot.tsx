@@ -20,7 +20,7 @@ export function TrumpCardSlot({ view }: TrumpCardSlotProps) {
   const isJokerMode = trump.mode === 'JOKER' && !singleHand;
   const hasFlipCard = trump.hasCard && !isJokerMode && !singleHand;
   const showReverseBadge = trump.revealed && view.isReverse && !singleHand && !isJokerMode;
-  const sizeClass = 'h-[40px] w-[30px] sm:h-[60px] sm:w-[44px]';
+  const sizeClass = 'h-[36px] w-[27px] sm:h-[60px] sm:w-[44px]';
 
   const revealedMeta = trump.revealedSuit ? SUIT_META[trump.revealedSuit] : null;
 
@@ -47,7 +47,7 @@ export function TrumpCardSlot({ view }: TrumpCardSlotProps) {
         Trump
       </span>
 
-      <div className="rounded-lg border border-[#d4af37]/70 bg-black/35 px-1.5 pt-1.5 pb-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)] sm:rounded-xl sm:px-2 sm:pt-2 sm:pb-1.5">
+      <div className="rounded-lg border border-[#d4af37]/70 bg-black/35 px-1 pt-1 pb-0.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)] sm:rounded-xl sm:px-2 sm:pt-2 sm:pb-1.5">
         {isJokerMode ? (
           <div
             className={`${sizeClass} card-face card-gold-frame flex flex-col items-center justify-center gap-0.5 rounded-[4px] bg-gradient-to-br from-[#f8f4ff] to-[#e6daf8] sm:rounded-md`}
@@ -110,7 +110,7 @@ export function TrumpCardSlot({ view }: TrumpCardSlotProps) {
         )}
       </div>
 
-      <div className="flex flex-col items-center gap-0.5">
+      <div className="flex flex-row items-center gap-1 sm:flex-col sm:gap-0.5">
         <span
           className={`rounded-full border px-1.5 text-[8.5px] leading-3.5 font-extrabold whitespace-nowrap shadow-sm sm:text-[10px] sm:leading-4 ${pillClass}`}
         >

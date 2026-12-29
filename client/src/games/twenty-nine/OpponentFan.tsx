@@ -18,7 +18,7 @@ export function OpponentFan({ count, side }: OpponentFanProps) {
   const heightExpr = 'calc(var(--ch) * 1.12)';
 
   const pill = (
-    <span className="absolute -bottom-2 left-1/2 z-20 -translate-x-1/2 rounded-full border border-[#1a1405]/40 bg-[#d4af37] px-1.5 text-[10px] leading-3.5 font-bold text-[#1a1405] shadow-md sm:px-2 sm:text-[11px] sm:leading-4">
+    <span className="absolute -bottom-1.5 left-1/2 z-20 -translate-x-1/2 rounded-full border border-[#1a1405]/40 bg-[#d4af37] px-1.5 text-[10px] leading-3.5 font-bold text-[#1a1405] shadow-md sm:-bottom-2 sm:px-2 sm:text-[11px] sm:leading-4">
       {n}
     </span>
   );

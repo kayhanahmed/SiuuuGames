@@ -22,10 +22,10 @@ interface PlayingCardProps {
 const SIZE_CLASSES: Record<CardSize, { box: string; index: string; pip: string }> = {
   xs: { box: 'h-10 w-7 rounded-[5px]', index: 'text-[8px]', pip: 'text-sm' },
   sm: { box: 'h-13 w-9 rounded-md', index: 'text-[8.5px]', pip: 'text-base' },
-  md: { box: 'h-[72px] w-[50px] rounded-lg sm:h-24 sm:w-16 sm:rounded-lg', index: 'text-[10px] sm:text-xs', pip: 'text-2xl sm:text-3xl' },
-  lg: { box: 'h-[86px] w-[59px] rounded-lg sm:h-28 sm:w-20 sm:rounded-xl', index: 'text-[11px] sm:text-sm', pip: 'text-3xl sm:text-4xl' },
+  md: { box: 'h-[76px] w-[52px] rounded-lg sm:h-24 sm:w-16 sm:rounded-lg', index: 'text-[10.5px] sm:text-xs', pip: 'text-2xl sm:text-3xl' },
+  lg: { box: 'h-[94px] w-[64px] rounded-lg sm:h-28 sm:w-20 sm:rounded-xl', index: 'text-[11.5px] sm:text-sm', pip: 'text-3xl sm:text-4xl' },
   // Sized by the --cw / --ch CSS variables of the surrounding `.fan` container
-  fan: { box: 'h-[var(--ch)] w-[var(--cw)] rounded-[5px] sm:rounded-lg', index: 'text-[8px]', pip: 'text-lg' },
+  fan: { box: 'h-[var(--ch)] w-[var(--cw)] rounded-[6px] sm:rounded-lg', index: 'text-[8px]', pip: 'text-lg' },
 };
 
 const SUIT_HEX: Record<Suit, string> = {

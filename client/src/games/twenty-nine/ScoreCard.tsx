@@ -20,7 +20,7 @@ const SIX_PIPS: Array<[number, number]> = [
   [72, 78],
 ];
 
-const CARD_BOX = 'h-[40px] w-[30px] sm:h-[60px] sm:w-[44px]';
+const CARD_BOX = 'h-[36px] w-[27px] sm:h-[60px] sm:w-[44px]';
 
 /**
  * Authentic 29 two-card "Chaka" match score tracker (Red 6♦ + Black 6♠) on the table felt:
@@ -88,7 +88,7 @@ export function ScoreCard({
         {label}
       </span>
 
-      <div className="relative rounded-lg border border-[#d4af37]/50 bg-black/35 px-1.5 pt-1.5 pb-1 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)] sm:rounded-xl sm:px-2 sm:pt-2 sm:pb-1.5">
+      <div className="relative rounded-lg border border-[#d4af37]/50 bg-black/35 px-1 pt-1 pb-0.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)] sm:rounded-xl sm:px-2 sm:pt-2 sm:pb-1.5">
         <div className={`relative ${CARD_BOX}`}>
           {isZero ? (
             <>
