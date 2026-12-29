@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#14443a" />
+      <stop offset="52%" stop-color="#091f1d" />
+      <stop offset="100%" stop-color="#050912" />
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="48%" r="42%">
+      <stop offset="0%" stop-color="#f5e19c" stop-opacity="0.30" />
+      <stop offset="55%" stop-color="#d4af37" stop-opacity="0.09" />
+      <stop offset="100%" stop-color="#d4af37" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff0b8" />
+      <stop offset="45%" stop-color="#e0bc4a" />
+      <stop offset="100%" stop-color="#9e741c" />
+    </linearGradient>
+    <linearGradient id="crimson" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c1626" />
+      <stop offset="55%" stop-color="#4e0c18" />
+      <stop offset="100%" stop-color="#2b060d" />
+    </linearGradient>
+    <linearGradient id="ivory" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffdf9" />
+      <stop offset="65%" stop-color="#f7f0e1" />
+      <stop offset="100%" stop-color="#e6d7bd" />
+    </linearGradient>
+    <linearGradient id="sheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32" />
+      <stop offset="42%" stop-color="#ffffff" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <filter id="cardShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000000" flood-opacity="0.58" />
+    </filter>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#d4af37" flood-opacity="0.45" />
+    </filter>
+  </defs>
+
+  <!-- Full-bleed luxury emerald-midnight base (safe for iOS & Android maskable) -->
+  <rect width="512" height="512" fill="url(#bg)" />
+  <circle cx="256" cy="248" r="215" fill="url(#glow)" />
+
+  <!-- Subtle outer gold emblem ring (fits safely inside maskable circle) -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#gold)" stroke-width="3.5" opacity="0.58" />
+  <circle cx="256" cy="256" r="184" fill="none" stroke="url(#gold)" stroke-width="1.2" stroke-dasharray="5 7" opacity="0.45" />
+
+  <!-- Four cardinal gold diamond pips on ring -->
+  <polygon points="256,52 263,60 256,68 249,60" fill="url(#gold)" opacity="0.85" />
+  <polygon points="256,444 263,452 256,460 249,452" fill="url(#gold)" opacity="0.85" />
+  <polygon points="52,256 60,249 68,256 60,263" fill="url(#gold)" opacity="0.85" />
+  <polygon points="444,256 452,249 460,256 452,263" fill="url(#gold)" opacity="0.85" />
+
+  <!-- Royal Gold Crown perched above the cards -->
+  <g transform="translate(256, 126)" filter="url(#softGlow)">
+    <path
+      d="M-36,16 L-44,-14 L-18,2 L0,-22 L18,2 L44,-14 L36,16 Z"
+      fill="url(#gold)"
+      stroke="#fff5cc"
+      stroke-width="1.5"
+      stroke-linejoin="round"
+    />
+    <rect x="-36" y="18" width="72" height="8" rx="4" fill="url(#gold)" />
+    <circle cx="0" cy="-25" r="4.5" fill="#fff4c4" />
+    <circle cx="-45" cy="-16" r="3.5" fill="#fff4c4" />
+    <circle cx="45" cy="-16" r="3.5" fill="#fff4c4" />
+  </g>
+
+  <!-- Left Card: Ornate Crimson & Gold SiuuuGames Card Back -->
+  <g transform="translate(206, 274) rotate(-14)" filter="url(#cardShadow)">
+    <rect x="-74" y="-104" width="148" height="208" rx="16" fill="url(#ivory)" stroke="url(#gold)" stroke-width="2.5" />
+    <rect x="-63" y="-93" width="126" height="186" rx="10" fill="url(#crimson)" stroke="url(#gold)" stroke-width="2.2" />
+    <rect x="-54" y="-84" width="108" height="168" rx="6" fill="none" stroke="url(#gold)" stroke-width="1.2" opacity="0.7" />
+    <!-- Geometric medallion on card back -->
+    <polygon points="0,-50 32,0 0,50 -32,0" fill="none" stroke="url(#gold)" stroke-width="2.2" opacity="0.9" />
+    <polygon points="0,-32 20,0 0,32 -20,0" fill="url(#gold)" opacity="0.22" stroke="url(#gold)" stroke-width="1.5" />
+    <circle cx="0" cy="0" r="10" fill="url(#gold)" />
+    <circle cx="0" cy="0" r="4.5" fill="#4e0c18" />
+    <!-- Gloss sheen -->
+    <path d="M-74,-88 Q-74,-104 -58,-104 L58,-104 Q74,-104 74,-88 L74,-18 L-74,48 Z" fill="url(#sheen)" />
+  </g>
+
+  <!-- Right Card: Glossy Pearl-Ivory Jack of Spades (J♠) -->
+  <g transform="translate(298, 278) rotate(12)" filter="url(#cardShadow)">
+    <rect x="-74" y="-104" width="148" height="208" rx="16" fill="url(#ivory)" stroke="url(#gold)" stroke-width="2.8" />
+    <rect x="-62" y="-92" width="124" height="184" rx="10" fill="none" stroke="url(#gold)" stroke-width="1.4" opacity="0.55" />
+
+    <!-- Top-left index -->
+    <text x="-53" y="-60" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="34" fill="#111827">J</text>
+    <path
+      d="M-44,-52 C-44,-52 -55,-41 -55,-35 C-55,-31 -51,-28 -48,-29 C-46,-30 -45,-31 -44,-33 C-44,-30 -45,-26 -48,-24 L-40,-24 C-43,-26 -44,-30 -44,-33 C-43,-31 -42,-30 -40,-29 C-37,-28 -33,-31 -33,-35 C-33,-41 -44,-52 -44,-52 Z"
+      fill="#111827"
+    />
+
+    <!-- Center sculpted Obsidian + Gold Spade -->
+    <g transform="translate(0, 6)">
+      <path
+        d="M0,-48 C0,-48 -42,-8 -42,15 C-42,30 -30,39 -17,37 C-10,36 -4,31 0,25 C4,31 10,36 17,37 C30,39 42,30 42,15 C42,-8 0,-48 0,-48 Z"
+        fill="#0f172a"
+        stroke="url(#gold)"
+        stroke-width="3"
+        stroke-linejoin="round"
+      />
+      <path d="M-14,48 C-5,42 -3,30 0,22 C3,30 5,42 14,48 Z" fill="#0f172a" stroke="url(#gold)" stroke-width="2.5" stroke-linejoin="round" />
+      <!-- Subtle gold diamond glint inside spade -->
+      <polygon points="0,-16 8,2 0,14 -8,2" fill="url(#gold)" opacity="0.92" />
+    </g>
+
+    <!-- Bottom-right inverted index -->
+    <g transform="rotate(180)">
+      <text x="-53" y="-60" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="34" fill="#111827">J</text>
+    </g>
+
+    <!-- Gloss sheen -->
+    <path d="M-74,-88 Q-74,-104 -58,-104 L58,-104 Q74,-104 74,-88 L74,-22 L-74,44 Z" fill="url(#sheen)" />
+  </g>
+
+  <!-- Crisp bottom brushed-gold SIUUU ribbon pill -->
+  <g transform="translate(256, 404)" filter="url(#cardShadow)">
+    <rect x="-86" y="-20" width="172" height="38" rx="19" fill="#09161a" stroke="url(#gold)" stroke-width="2.5" />
+    <text
+      x="0"
+      y="6"
+      text-anchor="middle"
+      font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+      font-weight="900"
+      font-size="22"
+      letter-spacing="4"
+      fill="url(#gold)"
+    >
+      SIUUU
+    </text>
+  </g>
+</svg>
