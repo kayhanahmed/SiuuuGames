@@ -282,52 +282,68 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
 }
 
 .table-stage {
   position: relative;
   width: 100%;
-  height: clamp(380px, calc(100svh - 300px), 544px);
-  padding: 8px;
-  border-radius: 102px;
-  /* dark padded espresso / mahogany leather rail */
+  height: clamp(410px, calc(100svh - 266px), 576px);
+  padding: 9px;
+  border-radius: 96px;
+  /* sculpted padded espresso / mahogany leather rail with 3D rim depth */
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(255, 220, 180, 0.16), transparent 55%),
-    repeating-linear-gradient(35deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 4px),
-    linear-gradient(160deg, #4a2a1c 0%, #2b170f 45%, #1a0d08 100%);
+    radial-gradient(ellipse at 50% 0%, rgba(255, 224, 186, 0.24), transparent 52%),
+    radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, 0.55), transparent 55%),
+    repeating-linear-gradient(35deg, rgba(255, 255, 255, 0.028) 0 1px, transparent 1px 4px),
+    linear-gradient(168deg, #593322 0%, #341c12 42%, #1d0e08 78%, #120804 100%);
   box-shadow:
-    inset 0 2px 3px rgba(255, 220, 180, 0.22),
-    inset 0 -8px 18px rgba(0, 0, 0, 0.65),
-    0 0 0 1px rgba(0, 0, 0, 0.7),
-    0 24px 56px rgba(0, 0, 0, 0.7),
-    0 5px 0 #120905;
+    inset 0 2px 4px rgba(255, 224, 186, 0.3),
+    inset 0 -10px 22px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(0, 0, 0, 0.8),
+    0 7px 0 #0e0704,
+    0 10px 0 rgba(0, 0, 0, 0.5),
+    0 30px 68px rgba(0, 0, 0, 0.84);
 }
 
 .table-trim {
   width: 100%;
   height: 100%;
   padding: 2.5px;
-  border-radius: 96px;
-  background: linear-gradient(135deg, #f3e3a1 0%, #d4af37 35%, #8a6a1c 65%, #d4af37 100%);
+  border-radius: 89px;
+  background: linear-gradient(145deg, #f8ebc0 0%, #d4af37 32%, #7d5d16 64%, #e5c86b 100%);
   box-shadow:
-    0 0 0 1px rgba(0, 0, 0, 0.55),
-    inset 0 1px 2px rgba(255, 255, 255, 0.45);
+    0 2px 5px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(0, 0, 0, 0.72),
+    inset 0 1px 2px rgba(255, 255, 255, 0.5);
 }
 
 .table-felt {
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 93px;
+  border-radius: 86px;
   background:
-    radial-gradient(ellipse at 50% 42%, rgba(255, 243, 205, 0.19) 0%, rgba(255, 243, 205, 0) 54%),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at 50% 50%, #134b42 0%, #0d3831 56%, #082721 100%);
+    radial-gradient(ellipse at 50% 44%, rgba(255, 244, 210, 0.22) 0%, rgba(255, 244, 210, 0.05) 38%, rgba(255, 244, 210, 0) 64%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.013) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 48%, #17584d 0%, #0e3d35 50%, #07231e 86%, #041613 100%);
   box-shadow:
-    inset 0 0 48px rgba(0, 0, 0, 0.62),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+    inset 0 14px 34px rgba(0, 0, 0, 0.74),
+    inset 0 -10px 26px rgba(0, 0, 0, 0.62),
+    inset 0 0 72px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 1.5px rgba(0, 0, 0, 0.58);
+}
+
+/* Subtle gold-etched inner felt racing line for physical table depth */
+.table-felt::before {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  border-radius: inherit;
+  border: 1px solid rgba(212, 175, 55, 0.14);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
 }
 
 @media (min-width: 640px) {
@@ -335,14 +351,14 @@
     display: block;
     position: relative;
     margin-inline: auto;
-    width: min(100%, 58rem, max(40rem, calc((100svh - 210px) * 1.74)));
+    width: min(100%, 62rem, max(42rem, calc((100svh - 195px) * 1.8)));
   }
 
   .table-stage {
     width: 100%;
     height: auto;
     aspect-ratio: 16 / 9.2;
-    min-height: 440px;
+    min-height: 460px;
     padding: 18px;
     border-radius: 9999px;
   }
@@ -351,11 +367,15 @@
   .table-felt {
     border-radius: 9999px;
   }
+
+  .table-felt::before {
+    inset: 14px;
+  }
 }
 
 @media (min-width: 1024px) {
   .table-board-wrap {
-    width: min(100%, 66rem, max(48rem, calc((100svh - 205px) * 1.8)));
+    width: min(100%, 70rem, max(50rem, calc((100svh - 190px) * 1.84)));
   }
 
   .table-stage {
@@ -366,7 +386,7 @@
 
 @media (min-width: 1280px) {
   .table-board-wrap {
-    width: min(100%, 70rem, max(52rem, calc((100svh - 205px) * 1.82)));
+    width: min(100%, 74rem, max(54rem, calc((100svh - 190px) * 1.86)));
   }
 }
 
