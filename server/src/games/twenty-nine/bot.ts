@@ -3,11 +3,33 @@ import {
   type Card,
   type SeatIndex,
   type Suit,
+  type TrickPlay,
   type TwentyNineAction,
 } from '@siuuugames/shared';
 import { CARD_POINTS, RANK_STRENGTH, REVERSE_RANK_STRENGTH } from './deck.js';
 import { getPlayerView, validateAction, type TwentyNineState } from './engine.js';
 import { determineTrickWinner, partnerSeat } from './rules.js';
+
+/** Publicly visible card counting: suits whose Jack has already been played this round. */
+function getPlayedJacks(
+  state: TwentyNineState,
+  currentPlays: readonly TrickPlay[],
+): Set<Suit> {
+  const playedJacks = new Set<Suit>();
+  for (const trick of state.completedTricks) {
+    for (const play of trick.plays) {
+      if (play.card.rank === 'J') {
+        playedJacks.add(play.card.suit);
+      }
+    }
+  }
+  for (const play of currentPlays) {
+    if (play.card.rank === 'J') {
+      playedJacks.add(play.card.suit);
+    }
+  }
+  return playedJacks;
+}
 
 function pickLowestDumpCard(
   cards: readonly Card[],
@@ -34,6 +56,7 @@ function chooseLeadCard(
   legal: readonly Card[],
   isReverse: boolean,
   strength: Record<Card['rank'], number>,
+  playedJacks: ReadonlySet<Suit>,
 ): Card {
   const suitCounts: Record<Suit, number> = {
     spades: 0,
@@ -53,12 +76,16 @@ function chooseLeadCard(
     suitStrengthSum[card.suit] += strength[card.rank];
   }
 
-  // Lead a strong card (J/9 in normal mode; 7/8 in Reverse mode) if held, preferring longest suit
-  const strongHonors = legal.filter((card) =>
-    isReverse ? card.rank === '7' || card.rank === '8' : card.rank === 'J' || card.rank === '9',
+  // Lead a guaranteed boss honor:
+  // - Normal mode: J, or 9 ONLY if the J of that suit has already been played
+  // - Reverse mode: 7 or 8
+  const bossHonors = legal.filter((card) =>
+    isReverse
+      ? card.rank === '7' || card.rank === '8'
+      : card.rank === 'J' || (card.rank === '9' && playedJacks.has(card.suit)),
   );
-  if (strongHonors.length > 0) {
-    const sortedHonors = [...strongHonors].sort((a, b) => {
+  if (bossHonors.length > 0) {
+    const sortedHonors = [...bossHonors].sort((a, b) => {
       const strDiff = strength[b.rank] - strength[a.rank];
       if (strDiff !== 0) return strDiff;
       return suitCounts[b.suit] - suitCounts[a.suit];
@@ -66,10 +93,18 @@ function chooseLeadCard(
     return { ...sortedHonors[0] };
   }
 
-  // Otherwise lead the highest card from the longest suit
-  const sortedByLongestSuit = [...legal].sort((a, b) => {
+  // Never lead an unprotected 9 while the J of that suit is still unplayed, unless forced
+  const isUnprotectedNine = (card: Card) =>
+    !isReverse && card.rank === '9' && !playedJacks.has(card.suit);
+  const safeLeads = legal.filter((card) => !isUnprotectedNine(card));
+  const pool = safeLeads.length > 0 ? safeLeads : legal;
+
+  // Otherwise lead a safe card from the longest suit (preferring 0-pt probes over risking A/10)
+  const sortedByLongestSuit = [...pool].sort((a, b) => {
     const countDiff = suitCounts[b.suit] - suitCounts[a.suit];
     if (countDiff !== 0) return countDiff;
+    const ptsDiff = CARD_POINTS[a.rank] - CARD_POINTS[b.rank];
+    if (ptsDiff !== 0) return ptsDiff;
     const strDiff = strength[b.rank] - strength[a.rank];
     if (strDiff !== 0) return strDiff;
     return suitStrengthSum[b.suit] - suitStrengthSum[a.suit];
@@ -79,8 +114,8 @@ function chooseLeadCard(
 
 /**
  * Chooses a strictly legal, fair (anti-cheat safe) 29 move for a bot-controlled seat.
- * Uses only `getPlayerView(state, playerId)` so the bot never peeks at hidden trump,
- * unrevealed Reverse flags, or other players' hands.
+ * Uses only `getPlayerView(state, playerId)` and publicly played tricks so the bot
+ * never peeks at hidden trump, unrevealed Reverse flags, or other players' hands.
  */
 export function chooseTwentyNineBotAction(
   state: TwentyNineState,
@@ -159,22 +194,40 @@ export function chooseTwentyNineBotAction(
       const isReverse = view.isReverse;
       const strength = isReverse ? REVERSE_RANK_STRENGTH : RANK_STRENGTH;
       const activeTrump = view.trump.revealed ? view.trump.revealedSuit : null;
+      const playedJacks = getPlayedJacks(state, plays);
+      const isUnprotectedNine = (card: Card) =>
+        !isReverse && card.rank === '9' && !playedJacks.has(card.suit);
 
       if (plays.length === 0) {
         candidate = {
           type: 'PLAY_CARD',
-          card: chooseLeadCard(legal, isReverse, strength),
+          card: chooseLeadCard(legal, isReverse, strength, playedJacks),
         };
         break;
       }
 
+      const expectedPlays = view.prePlay.singleHandSeat !== null ? 3 : 4;
+      const isLastToPlay = plays.length >= expectedPlays - 1;
       const currentWinner = determineTrickWinner(plays, activeTrump, isReverse);
       const isPartnerWinning =
         view.prePlay.singleHandSeat === null && currentWinner.seat === partnerSeat(seat);
 
       if (isPartnerWinning) {
-        // Feed the highest point card (J, 9, A, 10) if legal without unnecessarily trumping partner, else lowest card
-        const pointCards = legal.filter((c) => CARD_POINTS[c.rank] > 0);
+        // Is partner's current winning card safe from an unplayed Jack in a later seat?
+        const partnerCardIsBoss = isReverse
+          ? currentWinner.card.rank === '7'
+          : currentWinner.card.rank === 'J' ||
+            (currentWinner.card.rank === '9' && playedJacks.has(currentWinner.card.suit));
+        const safeToFeedHeavyPoints = isLastToPlay || partnerCardIsBoss;
+
+        // Feed point cards without unnecessarily trumping partner; protect 9/J if an opponent still acts behind us
+        const pointCards = legal.filter((c) => {
+          if (CARD_POINTS[c.rank] <= 0) return false;
+          if (!safeToFeedHeavyPoints && !isReverse && (c.rank === '9' || c.rank === 'J')) {
+            return false;
+          }
+          return true;
+        });
         const nonRuffingPointCards = pointCards.filter(
           (c) =>
             activeTrump === null ||
@@ -215,14 +268,30 @@ export function chooseTwentyNineBotAction(
       );
 
       if (winningCards.length > 0) {
-        // Lowest legal card that beats the current winner
-        const sortedWinners = [...winningCards].sort((a, b) => {
-          const aRuff = activeTrump !== null && a.suit === activeTrump && a.suit !== ledSuit ? 1 : 0;
-          const bRuff = activeTrump !== null && b.suit === activeTrump && b.suit !== ledSuit ? 1 : 0;
-          if (aRuff !== bRuff) return aRuff - bRuff;
-          return strength[a.rank] - strength[b.rank];
-        });
-        candidate = { type: 'PLAY_CARD', card: { ...sortedWinners[0] } };
+        // If an opponent still plays after us, avoid throwing an unprotected 9 into an unplayed J
+        const safeWinners = isLastToPlay
+          ? winningCards
+          : winningCards.filter((card) => !isUnprotectedNine(card));
+
+        if (safeWinners.length > 0) {
+          const sortedWinners = [...safeWinners].sort((a, b) => {
+            const aRuff = activeTrump !== null && a.suit === activeTrump && a.suit !== ledSuit ? 1 : 0;
+            const bRuff = activeTrump !== null && b.suit === activeTrump && b.suit !== ledSuit ? 1 : 0;
+            if (aRuff !== bRuff) return aRuff - bRuff;
+            return strength[a.rank] - strength[b.rank];
+          });
+          candidate = { type: 'PLAY_CARD', card: { ...sortedWinners[0] } };
+        } else {
+          // Only winning card is an unprotected 9 with an opponent behind us -> duck with a 0-pt card if possible
+          const zeroPointDumps = legal.filter((c) => CARD_POINTS[c.rank] === 0);
+          candidate = {
+            type: 'PLAY_CARD',
+            card:
+              zeroPointDumps.length > 0
+                ? pickLowestDumpCard(zeroPointDumps, activeTrump, strength)
+                : { ...winningCards[0] },
+          };
+        }
       } else {
         // Unable to win -> dump the lowest-value card (7, 8, Q, K)
         candidate = {
