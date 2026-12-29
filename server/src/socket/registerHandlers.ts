@@ -97,6 +97,16 @@ export function registerSocketHandlers(io: TypedIOServer, roomManager: RoomManag
       ack?.(result);
     });
 
+    socket.on(SOCKET_EVENTS.ROOM_REACTION, (payload, ack) => {
+      const result = roomManager.sendReaction(socket.id, payload?.emoji ?? '');
+      ack?.(result);
+    });
+
+    socket.on(SOCKET_EVENTS.ROOM_NUDGE, (payload, ack) => {
+      const result = roomManager.sendNudge(socket.id, payload?.targetPlayerId ?? '');
+      ack?.(result);
+    });
+
     socket.on('disconnect', () => {
       roomManager.handleDisconnect(socket.id);
     });

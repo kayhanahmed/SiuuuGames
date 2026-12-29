@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
+  ALLOWED_REACTIONS,
   DEFAULT_GAME_ID,
   MAX_CHAT_HISTORY,
   MAX_CHAT_LENGTH,
   MAX_NICKNAME_LENGTH,
   MIN_NICKNAME_LENGTH,
+  NUDGE_COOLDOWN_MS,
+  REACTION_COOLDOWN_MS,
   RECONNECT_GRACE_MS,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -15,8 +18,10 @@ import {
   type GameViewPayload,
   type JoinRoomPayload,
   type RoomJoinAck,
+  type RoomNudgeEvent,
   type RoomPhase,
   type RoomPlayer,
+  type RoomReactionEvent,
   type RoomState,
   type SeatIndex,
   type SimpleAck,
@@ -33,6 +38,7 @@ interface InternalPlayer {
   connected: boolean;
   disconnectedAt: number | null;
   disconnectTimer: NodeJS.Timeout | null;
+  lastReactionAt: number;
 }
 
 interface InternalRoom {
@@ -45,6 +51,7 @@ interface InternalRoom {
   chat: ChatMessage[];
   gameState: unknown | null;
   startedAt: number | null;
+  lastNudgeAt: number;
 }
 
 interface SocketSession {
@@ -56,6 +63,8 @@ export interface RoomManagerCallbacks {
   onRoomState: (code: string, state: RoomState) => void;
   onChatMessage: (code: string, message: ChatMessage) => void;
   onGameView: (socketId: string, payload: GameViewPayload) => void;
+  onReaction?: (code: string, event: RoomReactionEvent) => void;
+  onNudge?: (code: string, event: RoomNudgeEvent) => void;
   onDetachSocket?: (socketId: string, code: string) => void;
 }
 
@@ -127,6 +136,7 @@ export class RoomManager {
       connected: true,
       disconnectedAt: null,
       disconnectTimer: null,
+      lastReactionAt: 0,
     };
 
     const room: InternalRoom = {
@@ -139,6 +149,7 @@ export class RoomManager {
       chat: [],
       gameState: null,
       startedAt: null,
+      lastNudgeAt: 0,
     };
 
     this.rooms.set(code, room);
@@ -242,6 +253,7 @@ export class RoomManager {
       connected: true,
       disconnectedAt: null,
       disconnectTimer: null,
+      lastReactionAt: 0,
     };
 
     room.players.set(playerId, player);
@@ -585,6 +597,73 @@ export class RoomManager {
     }
 
     this.callbacks.onChatMessage(room.code, message);
+    return { ok: true };
+  }
+
+  sendReaction(socketId: string, rawEmoji: string): SimpleAck {
+    const ctx = this.getSessionContext(socketId);
+    if (!ctx) {
+      return { ok: false, error: 'You are not in a room.' };
+    }
+    const { room, player } = ctx;
+
+    const emoji = (rawEmoji ?? '').trim();
+    if (!(ALLOWED_REACTIONS as readonly string[]).includes(emoji)) {
+      return { ok: false, error: 'Unsupported reaction.' };
+    }
+
+    const now = Date.now();
+    if (now - player.lastReactionAt < REACTION_COOLDOWN_MS) {
+      return { ok: false, error: 'Wait a moment before sending another reaction.' };
+    }
+
+    player.lastReactionAt = now;
+    const event: RoomReactionEvent = {
+      id: randomUUID(),
+      playerId: player.playerId,
+      nickname: player.nickname,
+      seat: player.seat,
+      emoji,
+      timestamp: now,
+    };
+
+    this.callbacks.onReaction?.(room.code, event);
+    return { ok: true };
+  }
+
+  sendNudge(socketId: string, rawTargetPlayerId: string): SimpleAck {
+    const ctx = this.getSessionContext(socketId);
+    if (!ctx) {
+      return { ok: false, error: 'You are not in a room.' };
+    }
+    const { room, player } = ctx;
+
+    const targetPlayerId = (rawTargetPlayerId ?? '').trim();
+    if (!targetPlayerId || !room.players.has(targetPlayerId)) {
+      return { ok: false, error: 'Target player is not in this room.' };
+    }
+    if (targetPlayerId === player.playerId) {
+      return { ok: false, error: 'You cannot nudge yourself.' };
+    }
+
+    const now = Date.now();
+    const remainingMs = NUDGE_COOLDOWN_MS - (now - room.lastNudgeAt);
+    if (remainingMs > 0) {
+      return {
+        ok: false,
+        error: `Please wait ${Math.ceil(remainingMs / 1000)}s before nudging again.`,
+      };
+    }
+
+    room.lastNudgeAt = now;
+    const event: RoomNudgeEvent = {
+      fromPlayerId: player.playerId,
+      fromNickname: player.nickname,
+      targetPlayerId,
+      timestamp: now,
+    };
+
+    this.callbacks.onNudge?.(room.code, event);
     return { ok: true };
   }
 

@@ -4,6 +4,8 @@ import type {
   GameViewPayload,
   JoinRoomPayload,
   RoomJoinAck,
+  RoomNudgeEvent,
+  RoomReactionEvent,
   RoomState,
   SeatIndex,
   SimpleAck,
@@ -21,6 +23,8 @@ export const SOCKET_EVENTS = {
   GAME_BACK_TO_LOBBY: 'game:backToLobby',
   GAME_ACTION: 'game:action',
   CHAT_SEND: 'chat:send',
+  ROOM_REACTION: 'room:reaction',
+  ROOM_NUDGE: 'room:nudge',
 
   // Server -> Client
   ROOM_STATE: 'room:state',
@@ -61,11 +65,21 @@ export interface ClientToServerEvents {
     payload: { text: string },
     ack?: (res: SimpleAck) => void,
   ) => void;
+  [SOCKET_EVENTS.ROOM_REACTION]: (
+    payload: { emoji: string },
+    ack?: (res: SimpleAck) => void,
+  ) => void;
+  [SOCKET_EVENTS.ROOM_NUDGE]: (
+    payload: { targetPlayerId: string },
+    ack?: (res: SimpleAck) => void,
+  ) => void;
 }
 
 export interface ServerToClientEvents {
   [SOCKET_EVENTS.ROOM_STATE]: (state: RoomState) => void;
   [SOCKET_EVENTS.GAME_VIEW]: (payload: GameViewPayload) => void;
   [SOCKET_EVENTS.CHAT_MESSAGE]: (message: ChatMessage) => void;
+  [SOCKET_EVENTS.ROOM_REACTION]: (event: RoomReactionEvent) => void;
+  [SOCKET_EVENTS.ROOM_NUDGE]: (event: RoomNudgeEvent) => void;
   [SOCKET_EVENTS.ROOM_ERROR]: (payload: { error: string }) => void;
 }

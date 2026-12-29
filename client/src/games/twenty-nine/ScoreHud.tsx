@@ -1,6 +1,7 @@
 import type { TwentyNinePlayerView } from '@siuuugames/shared';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useSoundMute } from '../../lib/sound';
 import { PlayingCard } from './PlayingCard';
 import { SUIT_META } from './cardUtils';
 
@@ -16,6 +17,7 @@ function stakeLabel(view: TwentyNinePlayerView): string {
 }
 
 export function ScoreHud({ view }: ScoreHudProps) {
+  const [muted, toggleMuted] = useSoundMute();
   const { trump, bidAmount, effectiveTarget, bidderSeat } = view;
   const singleHand = view.prePlay.singleHandSeat !== null;
   const bidder = bidderSeat !== null ? view.players.find((p) => p.seat === bidderSeat) : null;
@@ -151,6 +153,15 @@ export function ScoreHud({ view }: ScoreHudProps) {
         <span className="inline-flex items-center gap-1">
           Trump: {trumpBadge}
         </span>
+        <button
+          type="button"
+          onClick={toggleMuted}
+          aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+          title={muted ? 'Unmute sounds' : 'Mute sounds'}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/5 text-slate-200 transition hover:border-[#d4af37]/60 hover:text-[#f3e3a1] active:scale-95"
+        >
+          {muted ? <VolumeX className="h-3.5 w-3.5 text-slate-400" /> : <Volume2 className="h-3.5 w-3.5 text-[#f3e3a1]" />}
+        </button>
       </div>
     </div>
   );

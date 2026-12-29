@@ -7,3 +7,6 @@ export const MAX_NICKNAME_LENGTH = 20;
 export const MAX_CHAT_LENGTH = 300;
 export const MAX_CHAT_HISTORY = 100;
 export const SEAT_COUNT = 4;
+export const ALLOWED_REACTIONS = ['🔥', '😂', '😱', '👏', '💀', '🤫', '⚽'] as const;
+export const REACTION_COOLDOWN_MS = 1_500;
+export const NUDGE_COOLDOWN_MS = 10_000;

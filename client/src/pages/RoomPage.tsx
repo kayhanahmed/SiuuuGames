@@ -4,6 +4,8 @@ import {
   type ChatMessage,
   type GameViewPayload,
   type PlaceholderGameView,
+  type RoomNudgeEvent,
+  type RoomReactionEvent,
   type RoomState,
   type SeatIndex,
   type TwentyNineAction,
@@ -19,6 +21,8 @@ import {
   LogOut,
   Play,
   Spade,
+  Volume2,
+  VolumeX,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -34,6 +38,7 @@ import {
   saveNickname,
 } from '../lib/identity';
 import { ensureSocketConnected, getSocket } from '../lib/socket';
+import { useSoundMute } from '../lib/sound';
 
 interface RoomLocationState {
   initialRoom?: RoomState;
@@ -75,6 +80,9 @@ export function RoomPage() {
   const [copied, setCopied] = useState(false);
   const [starting, setStarting] = useState(false);
   const [returningToLobby, setReturningToLobby] = useState(false);
+  const [lastReaction, setLastReaction] = useState<RoomReactionEvent | null>(null);
+  const [lastNudge, setLastNudge] = useState<RoomNudgeEvent | null>(null);
+  const [muted, toggleMuted] = useSoundMute();
 
   const playerTokenRef = useRef<string>(getOrCreatePlayerToken());
   const nicknameRef = useRef<string>(nickname);
@@ -170,12 +178,22 @@ export function RoomPage() {
       setActionError(payload.error);
     };
 
+    const handleReaction = (event: RoomReactionEvent) => {
+      setLastReaction(event);
+    };
+
+    const handleNudge = (event: RoomNudgeEvent) => {
+      setLastNudge(event);
+    };
+
     socket.on('connect', handleConnect);
     socket.on('disconnect', handleDisconnect);
     socket.on(SOCKET_EVENTS.ROOM_STATE, handleRoomState);
     socket.on(SOCKET_EVENTS.CHAT_MESSAGE, handleChatMessage);
     socket.on(SOCKET_EVENTS.GAME_VIEW, handleGameView);
     socket.on(SOCKET_EVENTS.ROOM_ERROR, handleRoomError);
+    socket.on(SOCKET_EVENTS.ROOM_REACTION, handleReaction);
+    socket.on(SOCKET_EVENTS.ROOM_NUDGE, handleNudge);
 
     setConnected(socket.connected);
 
@@ -190,6 +208,8 @@ export function RoomPage() {
       socket.off(SOCKET_EVENTS.CHAT_MESSAGE, handleChatMessage);
       socket.off(SOCKET_EVENTS.GAME_VIEW, handleGameView);
       socket.off(SOCKET_EVENTS.ROOM_ERROR, handleRoomError);
+      socket.off(SOCKET_EVENTS.ROOM_REACTION, handleReaction);
+      socket.off(SOCKET_EVENTS.ROOM_NUDGE, handleNudge);
     };
   }, [roomCode, joinRoomOnSocket, appendUniqueChat]);
 
@@ -295,6 +315,16 @@ export function RoomPage() {
 
   const handleSendMessage = (text: string) => {
     getSocket().emit(SOCKET_EVENTS.CHAT_SEND, { text }, (res) => {
+      if (!res.ok) setActionError(res.error);
+    });
+  };
+
+  const handleSendReaction = (emoji: string) => {
+    getSocket().emit(SOCKET_EVENTS.ROOM_REACTION, { emoji });
+  };
+
+  const handleSendNudge = (targetPlayerId: string) => {
+    getSocket().emit(SOCKET_EVENTS.ROOM_NUDGE, { targetPlayerId }, (res) => {
       if (!res.ok) setActionError(res.error);
     });
   };
@@ -439,11 +469,15 @@ export function RoomPage() {
           isHost={isHost}
           busy={returningToLobby}
           copied={copied}
+          lastReaction={lastReaction}
+          lastNudge={lastNudge}
           onAction={handleGameAction}
           onBackToLobby={handleBackToLobby}
           onLeave={handleLeaveRoom}
           onCopyInvite={handleCopyInvite}
           onSendMessage={handleSendMessage}
+          onSendReaction={handleSendReaction}
+          onSendNudge={handleSendNudge}
         />
         {actionError && (
           <div
@@ -503,6 +537,16 @@ export function RoomPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleMuted}
+              aria-label={muted ? 'Unmute sounds' : 'Mute sounds'}
+              title={muted ? 'Unmute sounds' : 'Mute sounds'}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 transition hover:border-emerald-500/50 hover:bg-slate-700 active:scale-[0.98]"
+            >
+              {muted ? <VolumeX className="h-4 w-4 text-slate-400" /> : <Volume2 className="h-4 w-4 text-emerald-400" />}
+            </button>
+
             <button
               type="button"
               onClick={handleCopyInvite}

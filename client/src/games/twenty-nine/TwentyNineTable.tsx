@@ -1,14 +1,20 @@
-import type {
-  ChatMessage,
-  CompletedTrick,
-  RoomState,
-  SeatIndex,
-  TwentyNineAction,
-  TwentyNinePlayerPublicInfo,
-  TwentyNinePlayerView,
+import {
+  ALLOWED_REACTIONS,
+  NUDGE_COOLDOWN_MS,
+  REACTION_COOLDOWN_MS,
+  type ChatMessage,
+  type CompletedTrick,
+  type RoomNudgeEvent,
+  type RoomReactionEvent,
+  type RoomState,
+  type SeatIndex,
+  type TwentyNineAction,
+  type TwentyNinePlayerPublicInfo,
+  type TwentyNinePlayerView,
 } from '@siuuugames/shared';
 import {
   ArrowLeft,
+  BellRing,
   Check,
   Copy,
   Crown,
@@ -16,12 +22,23 @@ import {
   History,
   LogOut,
   MessageSquare,
+  Smile,
   Wifi,
   WifiOff,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChatPanel } from '../../components/ChatPanel';
+import {
+  playBid,
+  playCard,
+  playNudge,
+  playPairBonus,
+  playRoundEnd,
+  playTrickWin,
+  playTrumpReveal,
+  playTurnChime,
+} from '../../lib/sound';
 import { BiddingPanel } from './BiddingPanel';
 import { OpponentFan } from './OpponentFan';
 import { PlayingCard } from './PlayingCard';
@@ -48,11 +65,15 @@ interface TwentyNineTableProps {
   isHost: boolean;
   busy?: boolean;
   copied: boolean;
+  lastReaction: RoomReactionEvent | null;
+  lastNudge: RoomNudgeEvent | null;
   onAction: (action: TwentyNineAction) => void;
   onBackToLobby: () => void;
   onLeave: () => void;
   onCopyInvite: () => void;
   onSendMessage: (text: string) => void;
+  onSendReaction: (emoji: string) => void;
+  onSendNudge: (targetPlayerId: string) => void;
 }
 
 interface SweepingTrickState {
@@ -61,44 +82,93 @@ interface SweepingTrickState {
   stage: 'hold' | 'sweep';
 }
 
+interface ActiveReaction {
+  id: string;
+  emoji: string;
+}
+
 interface PlaqueProps {
   info: TwentyNinePlayerPublicInfo;
   isTurn: boolean;
   isSelf?: boolean;
   online: boolean;
   compact?: boolean;
+  reaction?: ActiveReaction;
+  canNudge?: boolean;
+  nudgeCooldownSec?: number;
+  onNudge?: () => void;
 }
 
-function Plaque({ info, isTurn, isSelf = false, online, compact = false }: PlaqueProps) {
+function Plaque({
+  info,
+  isTurn,
+  isSelf = false,
+  online,
+  compact = false,
+  reaction,
+  canNudge = false,
+  nudgeCooldownSec = 0,
+  onNudge,
+}: PlaqueProps) {
   const teamClass =
     info.team === 'A'
       ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-200'
       : 'border-sky-400/50 bg-sky-400/15 text-sky-200';
   return (
-    <div
-      className={`salon-glass flex gap-1 text-xs ${
-        compact ? 'max-w-[92px] flex-col items-center rounded-2xl px-2 py-1' : 'items-center rounded-full px-3 py-1.5'
-      } ${isTurn ? 'turn-pulse' : ''}`}
-    >
-      <div className="flex items-center justify-center gap-1">
-        {info.isBidder && <Crown className="h-3.5 w-3.5 shrink-0 text-[#d4af37]" aria-label="Bidder" />}
-        <span className={`truncate font-semibold text-white ${compact ? 'max-w-[66px]' : 'max-w-[96px]'}`}>
-          {info.nickname}
-          {isSelf && <span className="ml-1 text-[10px] font-normal text-slate-400">(you)</span>}
-        </span>
-        {!online && <WifiOff className="h-3 w-3 shrink-0 text-rose-400" aria-label="Offline" />}
-      </div>
-      <div className="flex items-center justify-center gap-1">
-        <span className={`rounded-full border px-1.5 text-[10px] font-bold ${teamClass}`}>{info.team}</span>
-        {info.isDealer && (
-          <span className="rounded-full bg-[#d4af37] px-1.5 text-[10px] font-extrabold text-[#1a1405]" title="Dealer">
-            D
+    <div className="relative flex items-center gap-1">
+      {reaction && (
+        <div
+          key={reaction.id}
+          className="reaction-bubble pointer-events-none absolute -top-9 left-1/2 z-40 rounded-full border border-[#d4af37]/60 bg-[#0b1917]/90 px-2.5 py-0.5 text-xl shadow-lg backdrop-blur-md sm:text-2xl"
+          aria-live="polite"
+        >
+          {reaction.emoji}
+        </div>
+      )}
+
+      <div
+        className={`salon-glass flex gap-1 text-xs ${
+          compact ? 'max-w-[92px] flex-col items-center rounded-2xl px-2 py-1' : 'items-center rounded-full px-3 py-1.5'
+        } ${isTurn ? 'turn-pulse' : ''}`}
+      >
+        <div className="flex items-center justify-center gap-1">
+          {info.isBidder && <Crown className="h-3.5 w-3.5 shrink-0 text-[#d4af37]" aria-label="Bidder" />}
+          <span className={`truncate font-semibold text-white ${compact ? 'max-w-[66px]' : 'max-w-[96px]'}`}>
+            {info.nickname}
+            {isSelf && <span className="ml-1 text-[10px] font-normal text-slate-400">(you)</span>}
           </span>
-        )}
-        {info.isFolded && (
-          <span className="rounded-full bg-slate-600 px-1.5 text-[10px] font-semibold text-slate-100">Folded</span>
-        )}
+          {!online && <WifiOff className="h-3 w-3 shrink-0 text-rose-400" aria-label="Offline" />}
+        </div>
+        <div className="flex items-center justify-center gap-1">
+          <span className={`rounded-full border px-1.5 text-[10px] font-bold ${teamClass}`}>{info.team}</span>
+          {info.isDealer && (
+            <span className="rounded-full bg-[#d4af37] px-1.5 text-[10px] font-extrabold text-[#1a1405]" title="Dealer">
+              D
+            </span>
+          )}
+          {info.isFolded && (
+            <span className="rounded-full bg-slate-600 px-1.5 text-[10px] font-semibold text-slate-100">Folded</span>
+          )}
+        </div>
       </div>
+
+      {canNudge && onNudge && (
+        <button
+          type="button"
+          disabled={nudgeCooldownSec > 0}
+          onClick={onNudge}
+          title={
+            nudgeCooldownSec > 0
+              ? `Nudge available in ${nudgeCooldownSec}s`
+              : `Gently nudge ${info.nickname}`
+          }
+          aria-label={`Nudge ${info.nickname}`}
+          className="salon-glass inline-flex h-7 items-center gap-1 rounded-full px-2 text-[10px] font-bold text-[#f3e3a1] transition hover:border-[#d4af37] hover:bg-[#d4af37]/20 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <BellRing className="h-3.5 w-3.5" />
+          {nudgeCooldownSec > 0 && <span>{nudgeCooldownSec}s</span>}
+        </button>
+      )}
     </div>
   );
 }
@@ -135,33 +205,220 @@ export function TwentyNineTable({
   isHost,
   busy = false,
   copied,
+  lastReaction,
+  lastNudge,
   onAction,
   onBackToLobby,
   onLeave,
   onCopyInvite,
   onSendMessage,
+  onSendReaction,
+  onSendNudge,
 }: TwentyNineTableProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'chat' | 'log'>('chat');
   const [seenChatCount, setSeenChatCount] = useState(chat.length);
   const [showLastTrick, setShowLastTrick] = useState(false);
   const [sweepingTrick, setSweepingTrick] = useState<SweepingTrickState | null>(null);
+  const [reactionsOpen, setReactionsOpen] = useState(false);
+  const [reactionCoolingDown, setReactionCoolingDown] = useState(false);
+  const [activeReactions, setActiveReactions] = useState<Record<string, ActiveReaction>>({});
+  const [nudgeCooldownUntil, setNudgeCooldownUntil] = useState(0);
+  const [nudgeCooldownSec, setNudgeCooldownSec] = useState(0);
+  const [nudgeToast, setNudgeToast] = useState<string | null>(null);
+  const [turnPillShaking, setTurnPillShaking] = useState(false);
+
   const logEndRef = useRef<HTMLDivElement | null>(null);
   const prevTrickMetaRef = useRef({
     round: view.roundNumber,
     completed: view.completedTricksCount,
   });
   const sweepTimersRef = useRef<number[]>([]);
+  const reactionTimersRef = useRef<Record<string, number>>({});
+  const lastProcessedReactionIdRef = useRef<string | null>(null);
+  const lastProcessedNudgeTsRef = useRef<number | null>(null);
 
   const perspective: SeatIndex = view.mySeat ?? 0;
+  const weTeam = view.myTeam ?? 'A';
+  const theyTeam = weTeam === 'A' ? 'B' : 'A';
+  const isTurnPhase =
+    view.phase === 'BIDDING' || view.phase === 'TRUMP_SELECT' || view.phase === 'PLAYING';
+  const isMyTurn = view.mySeat !== null && view.turnSeat === view.mySeat;
 
-  // Clear pending animation timers on unmount
+  // Sound transition tracking (initialized with current view so mounting mid-game stays quiet)
+  const prevSoundRef = useRef({
+    round: view.roundNumber,
+    phase: view.phase,
+    playsLen: view.currentTrick.plays.length,
+    completedTricks: view.completedTricksCount,
+    highestBid: view.bidding.highestBid,
+    trumpRevealed: view.trump.revealed,
+    hasPairBonus: view.trump.pairBonus !== null,
+    isMyTurn: isTurnPhase && isMyTurn,
+  });
+
+  useEffect(() => {
+    const prev = prevSoundRef.current;
+    const nowMyTurn = isTurnPhase && isMyTurn;
+    const pendingTimers: number[] = [];
+
+    if (prev.round === view.roundNumber) {
+      // Card played into center or completed trick
+      if (
+        view.currentTrick.plays.length > prev.playsLen ||
+        view.completedTricksCount > prev.completedTricks
+      ) {
+        playCard();
+      }
+
+      // New bid placed
+      if (
+        view.bidding.highestBid !== prev.highestBid &&
+        view.bidding.highestBid !== null
+      ) {
+        playBid();
+      }
+
+      // Trump revealed
+      if (view.trump.revealed && !prev.trumpRevealed) {
+        playTrumpReveal();
+      }
+
+      // Automatic Pair bonus detected
+      if (view.trump.pairBonus !== null && !prev.hasPairBonus) {
+        pendingTimers.push(window.setTimeout(() => playPairBonus(), 180));
+      }
+
+      // Trick won
+      if (view.completedTricksCount > prev.completedTricks && view.lastCompletedTrick) {
+        const isMyTeamWin = view.lastCompletedTrick.winnerTeam === weTeam;
+        pendingTimers.push(window.setTimeout(() => playTrickWin(isMyTeamWin), 220));
+      }
+
+      // Round or match finished
+      if (
+        (view.phase === 'ROUND_OVER' || view.phase === 'MATCH_OVER') &&
+        prev.phase !== 'ROUND_OVER' &&
+        prev.phase !== 'MATCH_OVER' &&
+        view.lastRoundResult
+      ) {
+        const myTeam = view.myTeam;
+        const won = myTeam
+          ? view.phase === 'MATCH_OVER'
+            ? view.matchWinner === myTeam
+            : view.lastRoundResult.scoringTeam === myTeam
+              ? view.lastRoundResult.succeeded
+              : !view.lastRoundResult.succeeded
+          : true;
+        pendingTimers.push(window.setTimeout(() => playRoundEnd(won), 340));
+      }
+    }
+
+    // Became my turn (works across round transitions too)
+    if (nowMyTurn && !prev.isMyTurn) {
+      pendingTimers.push(window.setTimeout(() => playTurnChime(), 120));
+    }
+
+    prevSoundRef.current = {
+      round: view.roundNumber,
+      phase: view.phase,
+      playsLen: view.currentTrick.plays.length,
+      completedTricks: view.completedTricksCount,
+      highestBid: view.bidding.highestBid,
+      trumpRevealed: view.trump.revealed,
+      hasPairBonus: view.trump.pairBonus !== null,
+      isMyTurn: nowMyTurn,
+    };
+
+    return () => {
+      for (const id of pendingTimers) window.clearTimeout(id);
+    };
+  }, [
+    view.roundNumber,
+    view.phase,
+    view.currentTrick.plays.length,
+    view.completedTricksCount,
+    view.bidding.highestBid,
+    view.trump.revealed,
+    view.trump.pairBonus,
+    view.lastCompletedTrick,
+    view.lastRoundResult,
+    view.matchWinner,
+    view.myTeam,
+    weTeam,
+    isTurnPhase,
+    isMyTurn,
+  ]);
+
+  // Clear pending timers on unmount
   useEffect(() => {
     return () => {
       for (const id of sweepTimersRef.current) window.clearTimeout(id);
       sweepTimersRef.current = [];
+      for (const id of Object.values(reactionTimersRef.current)) window.clearTimeout(id);
+      reactionTimersRef.current = {};
     };
   }, []);
+
+  // Floating emoji reaction bubble lifecycle (~2.5s)
+  useEffect(() => {
+    if (!lastReaction || lastReaction.id === lastProcessedReactionIdRef.current) return;
+    lastProcessedReactionIdRef.current = lastReaction.id;
+
+    const { playerId, id, emoji } = lastReaction;
+    setActiveReactions((prev) => ({ ...prev, [playerId]: { id, emoji } }));
+
+    if (reactionTimersRef.current[playerId]) {
+      window.clearTimeout(reactionTimersRef.current[playerId]);
+    }
+    reactionTimersRef.current[playerId] = window.setTimeout(() => {
+      setActiveReactions((prev) => {
+        if (prev[playerId]?.id !== id) return prev;
+        const next = { ...prev };
+        delete next[playerId];
+        return next;
+      });
+      delete reactionTimersRef.current[playerId];
+    }, 2550);
+  }, [lastReaction]);
+
+  // Incoming gentle turn nudge handling
+  useEffect(() => {
+    if (!lastNudge || lastNudge.timestamp === lastProcessedNudgeTsRef.current) return;
+    lastProcessedNudgeTsRef.current = lastNudge.timestamp;
+
+    setNudgeCooldownUntil(Date.now() + NUDGE_COOLDOWN_MS);
+
+    if (currentPlayerId && lastNudge.targetPlayerId === currentPlayerId) {
+      playNudge();
+      setTurnPillShaking(true);
+      setNudgeToast(`${lastNudge.fromNickname} nudged you — your turn!`);
+
+      const shakeTimer = window.setTimeout(() => setTurnPillShaking(false), 1200);
+      const toastTimer = window.setTimeout(() => setNudgeToast(null), 3200);
+      return () => {
+        window.clearTimeout(shakeTimer);
+        window.clearTimeout(toastTimer);
+      };
+    }
+    return undefined;
+  }, [lastNudge, currentPlayerId]);
+
+  // Countdown tick for the 10s room-wide nudge cooldown
+  useEffect(() => {
+    if (nudgeCooldownUntil <= Date.now()) {
+      setNudgeCooldownSec(0);
+      return;
+    }
+
+    const updateRemaining = () => {
+      const rem = Math.max(0, Math.ceil((nudgeCooldownUntil - Date.now()) / 1000));
+      setNudgeCooldownSec(rem);
+    };
+    updateRemaining();
+    const id = window.setInterval(updateRemaining, 500);
+    return () => window.clearInterval(id);
+  }, [nudgeCooldownUntil]);
 
   // Trigger hold (600ms) -> sweep (450ms) animation whenever a trick completes
   useEffect(() => {
@@ -219,6 +476,20 @@ export function TwentyNineTable({
     if (drawerOpen && drawerTab === 'log') logEndRef.current?.scrollIntoView({ block: 'end' });
   }, [drawerOpen, drawerTab, view.roundLog.length]);
 
+  const handlePickReaction = (emoji: string) => {
+    if (reactionCoolingDown || !connected) return;
+    onSendReaction(emoji);
+    setReactionsOpen(false);
+    setReactionCoolingDown(true);
+    window.setTimeout(() => setReactionCoolingDown(false), REACTION_COOLDOWN_MS);
+  };
+
+  const handleNudgePlayer = (targetPlayerId: string) => {
+    if (nudgeCooldownSec > 0 || !connected) return;
+    setNudgeCooldownUntil(Date.now() + NUDGE_COOLDOWN_MS);
+    onSendNudge(targetPlayerId);
+  };
+
   const unread = Math.max(0, chat.length - seenChatCount);
   const infoAt = (pos: RelativePosition) =>
     view.players.find((p) => p.seat === seatAtPosition(pos, perspective));
@@ -227,17 +498,19 @@ export function TwentyNineTable({
   const rightInfo = infoAt('right');
   const selfInfo = infoAt('bottom');
 
-  const weTeam = view.myTeam ?? 'A';
-  const theyTeam = weTeam === 'A' ? 'B' : 'A';
-
   const isOnline = (playerId: string) => room.players.find((p) => p.playerId === playerId)?.connected ?? true;
   const playing = view.phase === 'PLAYING';
-  const isMyTurn = view.mySeat !== null && view.turnSeat === view.mySeat;
   const myTurnPlaying = playing && isMyTurn;
   const sortedHand = sortHandBySuit(view.myHand);
   const summaryOpen = view.phase === 'ROUND_OVER' || view.phase === 'MATCH_OVER';
   const hasFolded = selfInfo?.isFolded ?? false;
   const isSpectator = view.mySeat === null;
+
+  const canNudgeSeat = (info: TwentyNinePlayerPublicInfo) =>
+    !isSpectator &&
+    isTurnPhase &&
+    view.turnSeat === info.seat &&
+    info.playerId !== currentPlayerId;
 
   const nameAt = (seat: SeatIndex) => view.players.find((p) => p.seat === seat)?.nickname ?? `Seat ${seat}`;
 
@@ -246,7 +519,18 @@ export function TwentyNineTable({
   const showStatusColumn = playing && (showModeBadge || view.mustPlayTrump || view.canRevealTrump);
 
   return (
-    <div className="salon-bg flex min-h-screen flex-col gap-2 px-2 py-2 sm:px-4">
+    <div className="salon-bg relative flex min-h-screen flex-col gap-2 px-2 py-2 sm:px-4">
+      {/* Gentle turn nudge toast */}
+      {nudgeToast && (
+        <div
+          role="status"
+          className="salon-glass turn-pulse fixed top-14 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border-[#d4af37] px-4 py-2 text-xs font-semibold text-[#f3e3a1] shadow-xl sm:text-sm"
+        >
+          <BellRing className="h-4 w-4 shrink-0 text-[#d4af37]" />
+          <span>{nudgeToast}</span>
+        </div>
+      )}
+
       {/* Top bar */}
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs">
@@ -320,7 +604,15 @@ export function TwentyNineTable({
               <div className="absolute top-[3%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1.5">
                 {topInfo && (
                   <>
-                    <Plaque info={topInfo} isTurn={view.turnSeat === topInfo.seat} online={isOnline(topInfo.playerId)} />
+                    <Plaque
+                      info={topInfo}
+                      isTurn={view.turnSeat === topInfo.seat}
+                      online={isOnline(topInfo.playerId)}
+                      reaction={activeReactions[topInfo.playerId]}
+                      canNudge={canNudgeSeat(topInfo)}
+                      nudgeCooldownSec={nudgeCooldownSec}
+                      onNudge={() => handleNudgePlayer(topInfo.playerId)}
+                    />
                     <OpponentFan count={topInfo.cardCount} side="top" />
                   </>
                 )}
@@ -335,6 +627,10 @@ export function TwentyNineTable({
                       info={leftInfo}
                       isTurn={view.turnSeat === leftInfo.seat}
                       online={isOnline(leftInfo.playerId)}
+                      reaction={activeReactions[leftInfo.playerId]}
+                      canNudge={canNudgeSeat(leftInfo)}
+                      nudgeCooldownSec={nudgeCooldownSec}
+                      onNudge={() => handleNudgePlayer(leftInfo.playerId)}
                     />
                     <OpponentFan count={leftInfo.cardCount} side="left" />
                   </>
@@ -350,6 +646,10 @@ export function TwentyNineTable({
                       info={rightInfo}
                       isTurn={view.turnSeat === rightInfo.seat}
                       online={isOnline(rightInfo.playerId)}
+                      reaction={activeReactions[rightInfo.playerId]}
+                      canNudge={canNudgeSeat(rightInfo)}
+                      nudgeCooldownSec={nudgeCooldownSec}
+                      onNudge={() => handleNudgePlayer(rightInfo.playerId)}
                     />
                     <OpponentFan count={rightInfo.cardCount} side="right" />
                   </>
@@ -358,8 +658,12 @@ export function TwentyNineTable({
 
               {/* Self plaque on the bottom rail */}
               <div className="absolute bottom-[3%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1">
-                {isMyTurn && (playing || view.phase === 'BIDDING') && (
-                  <span className="rounded-full border border-[#d4af37]/60 bg-[#d4af37]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#f3e3a1]">
+                {isMyTurn && isTurnPhase && (
+                  <span
+                    className={`rounded-full border border-[#d4af37]/60 bg-[#d4af37]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#f3e3a1] ${
+                      turnPillShaking ? 'nudge-shake border-[#f3e3a1] bg-[#d4af37]/35' : ''
+                    }`}
+                  >
                     Your Turn
                   </span>
                 )}
@@ -369,6 +673,7 @@ export function TwentyNineTable({
                     isSelf={!isSpectator}
                     isTurn={view.turnSeat === selfInfo.seat}
                     online={isOnline(selfInfo.playerId)}
+                    reaction={activeReactions[selfInfo.playerId]}
                   />
                 )}
               </div>
@@ -568,6 +873,44 @@ export function TwentyNineTable({
             })}
           </div>
         )}
+      </div>
+
+      {/* Unobtrusive Quick Emoji Reaction Bar in bottom-right corner */}
+      <div className="fixed right-3 bottom-3 z-30 flex flex-col items-end gap-2">
+        {reactionsOpen && (
+          <div
+            role="menu"
+            aria-label="Quick reactions"
+            className="salon-glass flex items-center gap-1 rounded-full border-[#d4af37]/45 px-2 py-1.5 shadow-xl"
+          >
+            {ALLOWED_REACTIONS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                disabled={reactionCoolingDown || !connected}
+                onClick={() => handlePickReaction(emoji)}
+                aria-label={`React with ${emoji}`}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-xl transition hover:scale-125 hover:bg-white/10 active:scale-95 disabled:opacity-40"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={!connected}
+          onClick={() => setReactionsOpen((open) => !open)}
+          aria-label="Toggle quick reactions"
+          aria-expanded={reactionsOpen}
+          className={`salon-glass inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition hover:border-[#d4af37] active:scale-95 disabled:opacity-50 ${
+            reactionsOpen ? 'border-[#d4af37] text-[#f3e3a1]' : 'text-slate-100'
+          }`}
+        >
+          <Smile className="h-4 w-4 text-[#d4af37]" />
+          <span className="hidden sm:inline">React</span>
+        </button>
       </div>
 
       {summaryOpen && (

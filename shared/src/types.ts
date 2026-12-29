@@ -38,6 +38,22 @@ export interface ChatMessage {
   isSystem?: boolean;
 }
 
+export interface RoomReactionEvent {
+  id: string;
+  playerId: string;
+  nickname: string;
+  seat: SeatIndex | null;
+  emoji: string;
+  timestamp: number;
+}
+
+export interface RoomNudgeEvent {
+  fromPlayerId: string;
+  fromNickname: string;
+  targetPlayerId: string;
+  timestamp: number;
+}
+
 export interface RoomState {
   code: string;
   hostPlayerId: string;
