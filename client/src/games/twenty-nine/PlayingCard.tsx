@@ -76,13 +76,13 @@ function SuitGlyph({
 // Clean, symmetric, inset pip coordinates inside the safe center zone (never collides with corner indices)
 const PIP_LAYOUTS: Record<'7' | '8' | '9' | '10', Array<[number, number, boolean]>> = {
   '7': [
-    [36, 36, false],
-    [64, 36, false],
-    [50, 53, false],
-    [36, 70, false],
-    [64, 70, false],
-    [36, 104, true],
-    [64, 104, true],
+    [36, 35, false],
+    [64, 35, false],
+    [50, 49, false],
+    [50, 70, false],
+    [50, 91, true],
+    [36, 105, true],
+    [64, 105, true],
   ],
   '8': [
     [36, 35, false],
