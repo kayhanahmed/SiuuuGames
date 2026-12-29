@@ -2,7 +2,7 @@ import type { Card } from '@siuuugames/shared';
 import type { CSSProperties } from 'react';
 import { SUIT_META } from './cardUtils';
 
-export type CardSize = 'xs' | 'sm' | 'md' | 'lg';
+export type CardSize = 'xs' | 'sm' | 'md' | 'lg' | 'fan';
 
 interface PlayingCardProps {
   card?: Card;
@@ -23,6 +23,8 @@ const SIZE_CLASSES: Record<CardSize, { box: string; index: string; pip: string }
   sm: { box: 'h-14 w-10 rounded-md', index: 'text-[10px]', pip: 'text-xl' },
   md: { box: 'h-20 w-14 rounded-lg sm:h-24 sm:w-16', index: 'text-xs sm:text-sm', pip: 'text-3xl sm:text-4xl' },
   lg: { box: 'h-24 w-16 rounded-lg sm:h-28 sm:w-20', index: 'text-sm sm:text-base', pip: 'text-4xl sm:text-5xl' },
+  // Sized by the --cw / --ch CSS variables of the surrounding `.fan` container
+  fan: { box: 'h-[var(--ch)] w-[var(--cw)] rounded-md sm:rounded-lg', index: 'text-[8px]', pip: 'text-lg' },
 };
 
 export function PlayingCard({
@@ -49,6 +51,7 @@ export function PlayingCard({
         aria-hidden="true"
       >
         <div className="absolute inset-[18%] rotate-45 rounded-[3px] border border-[#d4af37]/60" />
+        <div className="absolute inset-[32%] rotate-45 rounded-[2px] border border-[#d4af37]/35" />
       </div>
     );
   }
@@ -77,12 +80,14 @@ export function PlayingCard({
     </>
   );
 
+  // NOTE: never use CSS opacity to dim a card - hand cards overlap, and opacity would let
+  // the neighbouring card bleed through. A solid darkening filter keeps every card opaque.
   const classes = [
     'card-face card-sheen shrink-0 select-none transition-all duration-200',
     sizing.box,
     goldFrame ? 'card-gold-frame' : '',
-    playable ? 'card-playable hover:-translate-y-3' : '',
-    dimmed ? 'opacity-55 saturate-50' : '',
+    playable ? 'card-playable -translate-y-2 hover:-translate-y-4' : '',
+    dimmed ? 'brightness-[0.55] saturate-[0.75]' : '',
     enter,
     className,
   ].join(' ');

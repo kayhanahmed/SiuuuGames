@@ -30,6 +30,7 @@ export type TwentyNineAction =
   | { type: 'SELECT_SEVENTH_CARD' }
   | { type: 'CALL_DOUBLE' }
   | { type: 'CALL_REDOUBLE' }
+  | { type: 'CALL_REVERSE' }
   | { type: 'CALL_SINGLE_HAND' }
   | { type: 'READY_FOR_PLAY' }
   | { type: 'REVEAL_TRUMP' }
@@ -98,6 +99,7 @@ export interface TwentyNinePrePlayView {
   doubledBySeat: SeatIndex | null;
   redoubledBySeat: SeatIndex | null;
   singleHandSeat: SeatIndex | null;
+  isReverse: boolean;
   readySeats: SeatIndex[];
 }
 
@@ -122,6 +124,7 @@ export interface TwentyNineRoundResult {
   lastTrickWinnerTeam: TeamId | null;
   tricksWon: Record<TeamId, number>;
   stake: 1 | 2 | 3 | 4;
+  isReverse: boolean;
   scoreDelta: number;
   succeeded: boolean;
   pairBonus: PairBonusInfo | null;
@@ -141,6 +144,7 @@ export interface TwentyNinePlayerView {
   bidderSeat: SeatIndex | null;
   bidAmount: number | null;
   effectiveTarget: number | null;
+  isReverse: boolean;
   trump: TwentyNineTrumpView;
   prePlay: TwentyNinePrePlayView;
   trickNumber: number;

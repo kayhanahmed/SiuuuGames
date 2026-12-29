@@ -22,6 +22,19 @@ export const RANK_STRENGTH: Record<Rank, number> = {
   '7': 0,
 };
 
+// Reverse call: trick-winning order is flipped to 7 > 8 > Q > K > 10 > A > 9 > J.
+// Card POINT values (CARD_POINTS) are unchanged.
+export const REVERSE_RANK_STRENGTH: Record<Rank, number> = {
+  '7': 7,
+  '8': 6,
+  Q: 5,
+  K: 4,
+  '10': 3,
+  A: 2,
+  '9': 1,
+  J: 0,
+};
+
 export function createDeck(): Card[] {
   const deck: Card[] = [];
   for (const suit of SUITS) {

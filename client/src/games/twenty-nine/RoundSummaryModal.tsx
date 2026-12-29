@@ -58,6 +58,7 @@ export function RoundSummaryModal({ view, isHost, busy = false, onAction, onBack
             `${result.defendingTeamPoints}${lastTrickPoint === other ? ' (incl. +1 last trick)' : ''}`,
           )}
           {result.pairBonus && row('Pair bonus', `Team ${result.pairBonus.team} ${result.pairBonus.adjustment > 0 ? '+4' : '-4'} → target ${result.pairBonus.newTarget}`)}
+          {result.isReverse && row('Reverse', 'Active (7 high, J low)')}
           {row('Stake', result.mode === 'SINGLE_HAND' ? '±3' : `${result.stake}×`)}
           {row(`Team ${result.scoringTeam} score change`, deltaLabel)}
           {row('Match score', `A ${view.matchScores.A} – B ${view.matchScores.B}`)}

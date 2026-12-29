@@ -19,13 +19,16 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChatPanel } from '../../components/ChatPanel';
 import { BiddingPanel } from './BiddingPanel';
+import { OpponentFan } from './OpponentFan';
 import { PlayingCard } from './PlayingCard';
 import { PrePlayBar } from './PrePlayBar';
 import { RoundSummaryModal } from './RoundSummaryModal';
+import { ScoreCard } from './ScoreCard';
 import { ScoreHud } from './ScoreHud';
+import { TrumpCardSlot } from './TrumpCardSlot';
 import { TrumpSelectModal } from './TrumpSelectModal';
 import {
   getRelativePosition,
@@ -51,31 +54,34 @@ interface TwentyNineTableProps {
   onSendMessage: (text: string) => void;
 }
 
-interface SeatPlaqueProps {
+interface PlaqueProps {
   info: TwentyNinePlayerPublicInfo;
   isTurn: boolean;
   isSelf?: boolean;
   online: boolean;
-  compactStack?: boolean;
+  compact?: boolean;
 }
 
-function SeatPlaque({ info, isTurn, isSelf = false, online, compactStack = true }: SeatPlaqueProps) {
+function Plaque({ info, isTurn, isSelf = false, online, compact = false }: PlaqueProps) {
   const teamClass =
     info.team === 'A'
       ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-200'
       : 'border-sky-400/50 bg-sky-400/15 text-sky-200';
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <div
-        className={`salon-glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs ${
-          isTurn ? 'turn-pulse !border-[#d4af37]' : ''
-        }`}
-      >
-        {info.isBidder && <Crown className="h-3.5 w-3.5 text-[#d4af37]" aria-label="Bidder" />}
-        <span className="max-w-[88px] truncate font-semibold text-white">
+    <div
+      className={`salon-glass flex gap-1 text-xs ${
+        compact ? 'max-w-[104px] flex-col items-center rounded-2xl px-2 py-1' : 'items-center rounded-full px-3 py-1.5'
+      } ${isTurn ? 'turn-pulse' : ''}`}
+    >
+      <div className="flex items-center justify-center gap-1">
+        {info.isBidder && <Crown className="h-3.5 w-3.5 shrink-0 text-[#d4af37]" aria-label="Bidder" />}
+        <span className={`truncate font-semibold text-white ${compact ? 'max-w-[70px]' : 'max-w-[96px]'}`}>
           {info.nickname}
-          {isSelf && <span className="ml-1 text-[10px] text-slate-400">(you)</span>}
+          {isSelf && <span className="ml-1 text-[10px] font-normal text-slate-400">(you)</span>}
         </span>
+        {!online && <WifiOff className="h-3 w-3 shrink-0 text-rose-400" aria-label="Offline" />}
+      </div>
+      <div className="flex items-center justify-center gap-1">
         <span className={`rounded-full border px-1.5 text-[10px] font-bold ${teamClass}`}>{info.team}</span>
         {info.isDealer && (
           <span className="rounded-full bg-[#d4af37] px-1.5 text-[10px] font-extrabold text-[#1a1405]" title="Dealer">
@@ -85,24 +91,16 @@ function SeatPlaque({ info, isTurn, isSelf = false, online, compactStack = true 
         {info.isFolded && (
           <span className="rounded-full bg-slate-600 px-1.5 text-[10px] font-semibold text-slate-100">Folded</span>
         )}
-        {!online && <WifiOff className="h-3 w-3 text-rose-400" aria-label="Offline" />}
       </div>
-      {!isSelf && (
-        <div className="relative flex h-9 items-end">
-          {info.cardCount === 0 ? (
-            <span className="text-[10px] text-slate-500">no cards</span>
-          ) : (
-            <>
-              {Array.from({ length: Math.min(info.cardCount, compactStack ? 4 : 8) }).map((_, i) => (
-                <PlayingCard key={i} faceDown size="xs" className={i === 0 ? '' : '-ml-5'} />
-              ))}
-              <span className="absolute -top-1 -right-3 rounded-full bg-[#d4af37] px-1.5 text-[10px] font-bold text-[#1a1405]">
-                {info.cardCount}
-              </span>
-            </>
-          )}
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** Centered panel layered over the felt (does not block the player's hand below the table). */
+function TableOverlay({ children }: { children: ReactNode }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-1 sm:p-4">
+      <div className="pointer-events-auto flex max-h-full w-full justify-center overflow-y-auto">{children}</div>
     </div>
   );
 }
@@ -160,55 +158,12 @@ export function TwentyNineTable({
   const seventh = view.trump.privateSeventhCard;
   const summaryOpen = view.phase === 'ROUND_OVER' || view.phase === 'MATCH_OVER';
   const hasFolded = selfInfo?.isFolded ?? false;
+  const isSpectator = view.mySeat === null;
 
   const nameAt = (seat: SeatIndex) => view.players.find((p) => p.seat === seat)?.nickname ?? `Seat ${seat}`;
 
-  const centerContent = () => {
-    switch (view.phase) {
-      case 'BIDDING':
-        return <BiddingPanel view={view} onAction={onAction} />;
-      case 'TRUMP_SELECT':
-        return <TrumpSelectModal view={view} onAction={onAction} />;
-      case 'PRE_PLAY_CALLS':
-        return <PrePlayBar view={view} onAction={onAction} />;
-      case 'PLAYING':
-      case 'ROUND_OVER':
-      case 'MATCH_OVER':
-        return (
-          <div className="flex flex-col items-center gap-3">
-            <div className="relative h-52 w-60 sm:h-60 sm:w-72">
-              {view.currentTrick.plays.map((play) => (
-                <div key={`${view.trickNumber}-${play.seat}`} className={`absolute ${TRICK_SLOT_CLASS[getRelativePosition(play.seat, perspective)]}`}>
-                  <PlayingCard card={play.card} size="md" animateEnter />
-                </div>
-              ))}
-              {view.currentTrick.plays.length === 0 && playing && (
-                <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
-                  Trick {view.trickNumber} · {view.turnSeat !== null ? `${nameAt(view.turnSeat)} leads` : ''}
-                </div>
-              )}
-            </div>
-            {playing && view.mustPlayTrump && (
-              <div className="rounded-full border border-[#d4af37] bg-[#d4af37]/15 px-3 py-1 text-xs font-bold text-[#f3e3a1]">
-                Must Play Trump
-              </div>
-            )}
-            {playing && view.canRevealTrump && (
-              <button
-                type="button"
-                onClick={() => onAction({ type: 'REVEAL_TRUMP' })}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#e9d58a] to-[#b8912c] px-4 py-2 text-sm font-bold text-[#1a1405] shadow-lg active:scale-95"
-              >
-                <Eye className="h-4 w-4" />
-                Reveal Trump
-              </button>
-            )}
-          </div>
-        );
-      default:
-        return null;
-    }
-  };
+  const showTrickArea = playing || summaryOpen;
+  const showStatusColumn = playing && (view.isReverse || view.mustPlayTrump || view.canRevealTrump);
 
   return (
     <div className="salon-bg flex min-h-screen flex-col gap-2 px-2 py-2 sm:px-4">
@@ -276,81 +231,188 @@ export function TwentyNineTable({
 
       <ScoreHud view={view} />
 
-      {/* Table */}
-      <div className="salon-table mx-auto flex min-h-[420px] w-full max-w-4xl flex-1 flex-col items-center justify-between rounded-[40px] px-3 py-4 sm:rounded-[80px] sm:px-8">
-        {topInfo && (
-          <SeatPlaque
-            info={topInfo}
-            isTurn={view.turnSeat === topInfo.seat}
-            online={isOnline(topInfo.playerId)}
-          />
-        )}
-
-        <div className="grid w-full flex-1 grid-cols-[auto_1fr_auto] items-center gap-2 py-2">
-          <div className="flex justify-center">
-            {leftInfo && (
-              <SeatPlaque info={leftInfo} isTurn={view.turnSeat === leftInfo.seat} online={isOnline(leftInfo.playerId)} />
-            )}
-          </div>
-          <div className="relative flex min-h-[220px] items-center justify-center">
-            <div className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,240,200,0.10),transparent_65%)]" />
-            <div className="relative z-10 flex w-full justify-center">{centerContent()}</div>
-            {playing && view.lastCompletedTrick && (
-              <div className="absolute top-0 right-0 z-20">
-                <button
-                  type="button"
-                  onClick={() => setShowLastTrick((v) => !v)}
-                  className="salon-glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-slate-100"
-                >
-                  <History className="h-3.5 w-3.5" />
-                  Last Trick
-                </button>
-                {showLastTrick && (
-                  <div className="salon-glass absolute top-8 right-0 w-56 rounded-xl p-2">
-                    <div className="mb-1 text-[11px] text-slate-300">
-                      Trick {view.lastCompletedTrick.trickNumber} · won by{' '}
-                      <b className="text-[#f3e3a1]">{nameAt(view.lastCompletedTrick.winnerSeat)}</b> (+{view.lastCompletedTrick.points})
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      {view.lastCompletedTrick.plays.map((p) => (
-                        <div key={p.seat} className="flex flex-col items-center">
-                          <PlayingCard card={p.card} size="sm" highlight={p.seat === view.lastCompletedTrick?.winnerSeat} />
-                          <span className="max-w-[44px] truncate text-[9px] text-slate-400">{nameAt(p.seat)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+      {/* Oval card table */}
+      <div className="flex flex-1 items-center justify-center py-1">
+        <div className="table-stage">
+          <div className="table-trim">
+            <div className="table-felt">
+              {/* Top player (partner) */}
+              <div className="absolute top-[5%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2">
+                {topInfo && (
+                  <>
+                    <Plaque info={topInfo} isTurn={view.turnSeat === topInfo.seat} online={isOnline(topInfo.playerId)} />
+                    <OpponentFan count={topInfo.cardCount} side="top" />
+                  </>
                 )}
               </div>
-            )}
-          </div>
-          <div className="flex justify-center">
-            {rightInfo && (
-              <SeatPlaque info={rightInfo} isTurn={view.turnSeat === rightInfo.seat} online={isOnline(rightInfo.playerId)} />
-            )}
+
+              {/* Left opponent */}
+              <div className="absolute top-1/2 left-[2.5%] z-10 flex -translate-y-1/2 flex-col items-center gap-2">
+                {leftInfo && (
+                  <>
+                    <Plaque
+                      compact
+                      info={leftInfo}
+                      isTurn={view.turnSeat === leftInfo.seat}
+                      online={isOnline(leftInfo.playerId)}
+                    />
+                    <OpponentFan count={leftInfo.cardCount} side="left" />
+                  </>
+                )}
+              </div>
+
+              {/* Right opponent */}
+              <div className="absolute top-1/2 right-[2.5%] z-10 flex -translate-y-1/2 flex-col items-center gap-2">
+                {rightInfo && (
+                  <>
+                    <Plaque
+                      compact
+                      info={rightInfo}
+                      isTurn={view.turnSeat === rightInfo.seat}
+                      online={isOnline(rightInfo.playerId)}
+                    />
+                    <OpponentFan count={rightInfo.cardCount} side="right" />
+                  </>
+                )}
+              </div>
+
+              {/* Self plaque on the bottom rail */}
+              <div className="absolute bottom-[3%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1">
+                {isMyTurn && (playing || view.phase === 'BIDDING') && (
+                  <span className="rounded-full border border-[#d4af37]/60 bg-[#d4af37]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#f3e3a1]">
+                    Your Turn
+                  </span>
+                )}
+                {selfInfo && (
+                  <Plaque
+                    info={selfInfo}
+                    isSelf={!isSpectator}
+                    isTurn={view.turnSeat === selfInfo.seat}
+                    online={isOnline(selfInfo.playerId)}
+                  />
+                )}
+              </div>
+
+              {/* Trump card slot: centre-left on wide tables, top-left corner on phones */}
+              <div className="absolute top-[14%] left-[16%] z-10 sm:top-1/2 sm:left-[19%] sm:-translate-y-1/2">
+                <TrumpCardSlot view={view} />
+              </div>
+
+              {/* Chaka score cards on opposite corners */}
+              <div className="absolute right-[16%] top-[14%] z-10">
+                <ScoreCard team="B" score={view.matchScores.B} highlight={view.myTeam === 'B'} />
+              </div>
+              <div className="absolute bottom-[14%] left-[16%] z-10">
+                <ScoreCard team="A" score={view.matchScores.A} highlight={view.myTeam === 'A'} />
+              </div>
+
+              {/* Last trick peek (bottom-right corner) */}
+              {playing && view.lastCompletedTrick && (
+                <div className="absolute right-[16%] bottom-[14%] z-20">
+                  <button
+                    type="button"
+                    onClick={() => setShowLastTrick((v) => !v)}
+                    className="salon-glass inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-slate-100"
+                  >
+                    <History className="h-3.5 w-3.5" />
+                    Last Trick
+                  </button>
+                  {showLastTrick && (
+                    <div className="salon-glass absolute right-0 bottom-9 w-56 rounded-xl p-2">
+                      <div className="mb-1 text-[11px] text-slate-300">
+                        Trick {view.lastCompletedTrick.trickNumber} · won by{' '}
+                        <b className="text-[#f3e3a1]">{nameAt(view.lastCompletedTrick.winnerSeat)}</b> (+
+                        {view.lastCompletedTrick.points})
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {view.lastCompletedTrick.plays.map((p) => (
+                          <div key={p.seat} className="flex flex-col items-center">
+                            <PlayingCard
+                              card={p.card}
+                              size="sm"
+                              highlight={p.seat === view.lastCompletedTrick?.winnerSeat}
+                            />
+                            <span className="max-w-[44px] truncate text-[9px] text-slate-400">{nameAt(p.seat)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Centre trick area */}
+              {showTrickArea && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  <div className="relative h-[236px] w-[200px] sm:h-60 sm:w-72">
+                    {view.currentTrick.plays.map((play) => (
+                      <div
+                        key={`${view.trickNumber}-${play.seat}`}
+                        className={`absolute ${TRICK_SLOT_CLASS[getRelativePosition(play.seat, perspective)]}`}
+                      >
+                        <PlayingCard card={play.card} size="md" animateEnter />
+                      </div>
+                    ))}
+                    {view.currentTrick.plays.length === 0 && playing && (
+                      <div className="absolute inset-0 flex items-center justify-center text-center text-xs text-slate-300/70">
+                        Trick {view.trickNumber}
+                        {view.turnSeat !== null ? ` · ${nameAt(view.turnSeat)} leads` : ''}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Play-state callouts */}
+              {showStatusColumn && (
+                <div className="absolute bottom-[19%] left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5">
+                  {view.isReverse && (
+                    <span className="turn-pulse rounded-full border border-[#d4af37] bg-[#d4af37]/20 px-3 py-0.5 text-[11px] font-extrabold tracking-widest whitespace-nowrap text-[#f3e3a1]">
+                      REVERSE · 7 high, J low
+                    </span>
+                  )}
+                  {view.mustPlayTrump && (
+                    <span className="rounded-full border border-[#d4af37] bg-[#d4af37]/15 px-3 py-1 text-xs font-bold whitespace-nowrap text-[#f3e3a1]">
+                      Must Play Trump
+                    </span>
+                  )}
+                  {view.canRevealTrump && (
+                    <button
+                      type="button"
+                      onClick={() => onAction({ type: 'REVEAL_TRUMP' })}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#f3e3a1] via-[#d4af37] to-[#9a7420] px-4 py-2 text-sm font-bold text-[#1a1405] shadow-lg active:scale-95"
+                    >
+                      <Eye className="h-4 w-4" />
+                      Reveal Trump
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Phase panels layered over the felt */}
+              {view.phase === 'BIDDING' && (
+                <TableOverlay>
+                  <BiddingPanel view={view} onAction={onAction} />
+                </TableOverlay>
+              )}
+              {view.phase === 'TRUMP_SELECT' && (
+                <TableOverlay>
+                  <TrumpSelectModal view={view} onAction={onAction} />
+                </TableOverlay>
+              )}
+              {view.phase === 'PRE_PLAY_CALLS' && (
+                <TableOverlay>
+                  <PrePlayBar view={view} onAction={onAction} />
+                </TableOverlay>
+              )}
+            </div>
           </div>
         </div>
-
-        {selfInfo && (
-          <div className="flex flex-col items-center gap-1">
-            <SeatPlaque
-              info={selfInfo}
-              isSelf
-              isTurn={view.turnSeat === selfInfo.seat}
-              online={isOnline(selfInfo.playerId)}
-            />
-            {isMyTurn && (playing || view.phase === 'BIDDING') && (
-              <span className="rounded-full border border-[#d4af37]/60 bg-[#d4af37]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#f3e3a1]">
-                Your Turn
-              </span>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Hand dock */}
-      <div className="flex min-h-[120px] items-end justify-center pb-2">
-        {view.mySeat === null ? (
+      <div className="flex min-h-[124px] items-end justify-center pb-2">
+        {isSpectator ? (
           <div className="salon-glass rounded-full px-4 py-2 text-xs text-slate-300">You are spectating this table.</div>
         ) : hasFolded ? (
           <div className="salon-glass rounded-full px-4 py-2 text-xs text-slate-300">
@@ -367,7 +429,7 @@ export function TwentyNineTable({
               return (
                 <div
                   key={`${card.suit}-${card.rank}`}
-                  className={index === 0 ? '' : '-ml-7 sm:-ml-6'}
+                  className={`hand-slot ${index === 0 ? '' : '-ml-7 sm:-ml-6'}`}
                   style={{
                     transform: `rotate(${offset * 3}deg) translateY(${Math.abs(offset) * 2.5}px)`,
                     transformOrigin: 'bottom center',

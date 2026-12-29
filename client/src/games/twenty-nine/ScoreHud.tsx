@@ -94,6 +94,11 @@ export function ScoreHud({ view }: ScoreHudProps) {
         <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-semibold text-[#f3e3a1]">
           {stakeLabel(view)}
         </span>
+        {view.isReverse && (
+          <span className="turn-pulse rounded-full border border-[#d4af37] bg-[#d4af37]/20 px-2 py-0.5 text-[10px] font-extrabold tracking-widest text-[#f3e3a1]">
+            REVERSE
+          </span>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

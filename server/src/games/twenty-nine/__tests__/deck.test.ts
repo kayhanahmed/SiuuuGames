@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CARD_POINTS,
   RANK_STRENGTH,
+  REVERSE_RANK_STRENGTH,
   cardKey,
   createDeck,
   getCardPoints,
@@ -134,6 +135,42 @@ describe('29 rules helpers', () => {
     expect(getLegalCards(hand, 'diamonds', true, 'clubs')).toEqual([c('9', 'clubs')]);
     expect(getLegalCards(hand, 'diamonds', true, 'spades')).toEqual([c('7', 'spades')]);
     expect(getLegalCards(hand, 'diamonds', true, 'diamonds')).toEqual(hand);
+  });
+
+  it('flips the rank order under Reverse (7 > 8 > Q > K > 10 > A > 9 > J)', () => {
+    const reverseOrder: Rank[] = ['7', '8', 'Q', 'K', '10', 'A', '9', 'J'];
+    for (let i = 0; i < reverseOrder.length - 1; i += 1) {
+      expect(REVERSE_RANK_STRENGTH[reverseOrder[i]]).toBeGreaterThan(
+        REVERSE_RANK_STRENGTH[reverseOrder[i + 1]],
+      );
+    }
+    // Point values are untouched by Reverse
+    expect(CARD_POINTS.J).toBe(3);
+    expect(CARD_POINTS['7']).toBe(0);
+  });
+
+  it('Reverse: 7 beats J in the led suit and in the trump suit', () => {
+    const ledSuitPlays = [
+      play(0, c('J', 'diamonds')),
+      play(1, c('7', 'diamonds')),
+      play(2, c('K', 'diamonds')),
+      play(3, c('9', 'diamonds')),
+    ];
+    expect(determineTrickWinner(ledSuitPlays, null).seat).toBe(0); // J normally
+    expect(determineTrickWinner(ledSuitPlays, null, true).seat).toBe(1); // 7 reversed
+
+    const trumpPlays = [
+      play(0, c('K', 'diamonds')),
+      play(1, c('J', 'hearts')),
+      play(2, c('7', 'hearts')),
+      play(3, c('9', 'diamonds')),
+    ];
+    expect(determineTrickWinner(trumpPlays, 'hearts').seat).toBe(1); // J of trump normally
+    expect(determineTrickWinner(trumpPlays, 'hearts', true).seat).toBe(2); // 7 of trump reversed
+
+    // Trump still beats the led suit under Reverse
+    const trumpOverLed = [play(0, c('7', 'diamonds')), play(1, c('J', 'hearts'))];
+    expect(determineTrickWinner(trumpOverLed, 'hearts', true).seat).toBe(1);
   });
 
   it('clamps Pair target adjustments between 16 and 28', () => {

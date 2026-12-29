@@ -1,5 +1,5 @@
 import type { Card, SeatIndex, Suit, TeamId, TrickPlay } from '@siuuugames/shared';
-import { RANK_STRENGTH } from './deck.js';
+import { RANK_STRENGTH, REVERSE_RANK_STRENGTH } from './deck.js';
 
 export const MIN_BID = 16;
 export const MAX_BID = 28;
@@ -62,10 +62,13 @@ export function getLegalCards(
 export function determineTrickWinner(
   plays: readonly TrickPlay[],
   activeTrumpSuit: Suit | null,
+  reverse = false,
 ): TrickPlay {
   if (plays.length === 0) {
     throw new Error('Cannot determine winner of an empty trick.');
   }
+
+  const strength = reverse ? REVERSE_RANK_STRENGTH : RANK_STRENGTH;
 
   const ledSuit = plays[0].card.suit;
   let winner = plays[0];
@@ -81,7 +84,7 @@ export function determineTrickWinner(
     }
 
     if (currentIsTrump && winnerIsTrump) {
-      if (RANK_STRENGTH[current.card.rank] > RANK_STRENGTH[winner.card.rank]) {
+      if (strength[current.card.rank] > strength[winner.card.rank]) {
         winner = current;
       }
       continue;
@@ -90,7 +93,7 @@ export function determineTrickWinner(
     if (!winnerIsTrump && current.card.suit === ledSuit) {
       if (
         winner.card.suit !== ledSuit ||
-        RANK_STRENGTH[current.card.rank] > RANK_STRENGTH[winner.card.rank]
+        strength[current.card.rank] > strength[winner.card.rank]
       ) {
         winner = current;
       }

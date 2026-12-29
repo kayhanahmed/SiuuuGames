@@ -86,6 +86,7 @@ export interface GamePlugin<TState, TAction, TPlayerView> {
    * Short interactive phase before Trick 1 begins (players can confirm "Ready / Play" or make a call):
      * **Double:** Either player on the defending team may call **Double** (round stake becomes ±2 game points).
      * **Redouble:** If Doubled, either player on the bidding team may call **Redouble** (round stake becomes ±4 game points).
+     * **Reverse:** The bidding team may call **Reverse** (not available in Single Hand). For that round only, the trick-winning order is flipped to `7 > 8 > Q > K > 10 > A > 9 > J` (applies to the led suit and to trump). Card point values are unchanged (J=3, 9=2, A=1, 10=1, rest 0) and Reverse can be combined with Double/Redouble.
      * **Single Hand:** Any player may declare **Single Hand** (solo 1v2 play with no trump; their partner's cards are folded/inactive; the solo player must win **all 8 tricks** for ±3 game points).
 6. **Trick Play (`PLAYING`):**
    * 8 tricks total. Player next to the dealer leads Trick 1; each trick's winner leads the next.

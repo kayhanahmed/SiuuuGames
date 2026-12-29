@@ -102,6 +102,7 @@ export interface TwentyNineState {
   pairBonus: PairBonusInfo | null;
 
   stake: 1 | 2 | 3 | 4;
+  isReverse: boolean;
   doubledBySeat: SeatIndex | null;
   redoubledBySeat: SeatIndex | null;
   singleHandSeat: SeatIndex | null;
@@ -226,6 +227,7 @@ function resetRoundFields(state: TwentyNineState): void {
   state.mustPlayTrumpSeat = null;
   state.pairBonus = null;
   state.stake = 1;
+  state.isReverse = false;
   state.doubledBySeat = null;
   state.redoubledBySeat = null;
   state.singleHandSeat = null;
@@ -373,6 +375,7 @@ function finalizeRound(
     lastTrickWinnerTeam,
     tricksWon: { ...state.tricksWon },
     stake: state.stake,
+    isReverse: state.isReverse,
     scoreDelta,
     succeeded,
     pairBonus: state.pairBonus ? { ...state.pairBonus } : null,
@@ -472,6 +475,7 @@ export function createInitialState(
     pairBonus: null,
 
     stake: 1,
+    isReverse: false,
     doubledBySeat: null,
     redoubledBySeat: null,
     singleHandSeat: null,
@@ -604,6 +608,25 @@ export function validateAction(
       const biddingTeam = state.players[state.bidderSeat].team;
       if (player.team !== biddingTeam) {
         return { valid: false, reason: 'Only the bidding team can call Redouble.' };
+      }
+      return { valid: true };
+    }
+
+    case 'CALL_REVERSE': {
+      if (state.phase !== 'PRE_PLAY_CALLS') {
+        return { valid: false, reason: 'Reverse can only be called before Trick 1.' };
+      }
+      if (state.singleHandSeat !== null) {
+        return { valid: false, reason: 'Cannot call Reverse in a Single Hand.' };
+      }
+      if (state.isReverse) {
+        return { valid: false, reason: 'Reverse has already been called.' };
+      }
+      if (state.bidderSeat === null) {
+        return { valid: false, reason: 'No bidder found for this round.' };
+      }
+      if (player.team !== state.players[state.bidderSeat].team) {
+        return { valid: false, reason: 'Only the bidding team can call Reverse.' };
       }
       return { valid: true };
     }
@@ -848,6 +871,16 @@ export function applyAction(
       return state;
     }
 
+    case 'CALL_REVERSE': {
+      state.isReverse = true;
+      state.readySeats = [];
+      addLog(
+        state,
+        `${player.nickname} (Team ${player.team}) called Reverse! Card strength is flipped: 7 is highest, J is lowest (points unchanged).`,
+      );
+      return state;
+    }
+
     case 'CALL_SINGLE_HAND': {
       const folded = partnerSeat(seat);
       state.singleHandSeat = seat;
@@ -856,6 +889,7 @@ export function applyAction(
       state.doubledBySeat = null;
       state.redoubledBySeat = null;
       state.stake = SINGLE_HAND_STAKE;
+      state.isReverse = false;
       state.trumpMode = null;
       state.hiddenTrumpSuit = null;
       state.seventhCard = null;
@@ -947,7 +981,7 @@ export function applyAction(
       const ledSuit = state.currentTrick[0].card.suit;
       const activeTrump =
         state.singleHandSeat === null && state.trumpRevealed ? state.hiddenTrumpSuit : null;
-      const winnerPlay = determineTrickWinner(state.currentTrick, activeTrump);
+      const winnerPlay = determineTrickWinner(state.currentTrick, activeTrump, state.isReverse);
       const winnerTeam = state.players[winnerPlay.seat].team;
 
       let trickPoints = 0;
@@ -1121,6 +1155,7 @@ export function getPlayerView(state: TwentyNineState, playerId: string): TwentyN
     bidderSeat: state.bidderSeat,
     bidAmount: state.bidAmount,
     effectiveTarget: state.effectiveTarget,
+    isReverse: state.isReverse,
     trump: {
       mode: state.trumpMode,
       revealed: state.trumpRevealed,
@@ -1132,6 +1167,7 @@ export function getPlayerView(state: TwentyNineState, playerId: string): TwentyN
     },
     prePlay: {
       stake: state.stake,
+      isReverse: state.isReverse,
       doubledBySeat: state.doubledBySeat,
       redoubledBySeat: state.redoubledBySeat,
       singleHandSeat: state.singleHandSeat,

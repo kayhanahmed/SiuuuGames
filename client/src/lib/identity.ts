@@ -1,5 +1,36 @@
 const PLAYER_TOKEN_KEY = 'siuuugames_player_token';
 const NICKNAME_KEY = 'siuuugames_nickname';
+const TAB_SLOT_KEY = 'siuuugames_tab_slot';
+
+function getTabSlot(): string | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const fromUrl = new URLSearchParams(window.location.search).get('p')?.trim();
+    if (fromUrl) {
+      sessionStorage.setItem(TAB_SLOT_KEY, fromUrl);
+      return fromUrl;
+    }
+    return sessionStorage.getItem(TAB_SLOT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function getStorageAndKeys(): { storage: Storage; tokenKey: string; nicknameKey: string } {
+  const slot = getTabSlot();
+  if (slot) {
+    return {
+      storage: sessionStorage,
+      tokenKey: `${PLAYER_TOKEN_KEY}_${slot}`,
+      nicknameKey: `${NICKNAME_KEY}_${slot}`,
+    };
+  }
+  return {
+    storage: localStorage,
+    tokenKey: PLAYER_TOKEN_KEY,
+    nicknameKey: NICKNAME_KEY,
+  };
+}
 
 function generateFallbackToken(): string {
   const bytes = new Uint8Array(16);
@@ -15,7 +46,8 @@ function generateFallbackToken(): string {
 
 export function getOrCreatePlayerToken(): string {
   try {
-    const existing = localStorage.getItem(PLAYER_TOKEN_KEY);
+    const { storage, tokenKey } = getStorageAndKeys();
+    const existing = storage.getItem(tokenKey);
     if (existing && existing.trim().length > 0) {
       return existing;
     }
@@ -23,7 +55,7 @@ export function getOrCreatePlayerToken(): string {
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : generateFallbackToken();
-    localStorage.setItem(PLAYER_TOKEN_KEY, token);
+    storage.setItem(tokenKey, token);
     return token;
   } catch {
     return generateFallbackToken();
@@ -32,7 +64,8 @@ export function getOrCreatePlayerToken(): string {
 
 export function getSavedNickname(): string {
   try {
-    return localStorage.getItem(NICKNAME_KEY) ?? '';
+    const { storage, nicknameKey } = getStorageAndKeys();
+    return storage.getItem(nicknameKey) ?? '';
   } catch {
     return '';
   }
@@ -40,7 +73,8 @@ export function getSavedNickname(): string {
 
 export function saveNickname(nickname: string): void {
   try {
-    localStorage.setItem(NICKNAME_KEY, nickname.trim());
+    const { storage, nicknameKey } = getStorageAndKeys();
+    storage.setItem(nicknameKey, nickname.trim());
   } catch {
     // Ignore storage errors (private browsing, etc.)
   }
