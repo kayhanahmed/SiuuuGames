@@ -722,8 +722,8 @@ export function TwentyNineTable({
             </button>
 
             {revealPopup.suit && (
-              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#d4af37]/40 bg-[#d4af37]/10 px-3 py-1 text-xs font-bold text-[#f3e3a1]">
-                <span className={SUIT_META[revealPopup.suit].textClass}>
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#d4af37]/65 bg-[#f8f3e9] px-3 py-1 text-xs font-extrabold text-[#14181f] shadow-md">
+                <span className={`text-sm leading-none ${SUIT_META[revealPopup.suit].textClass}`}>
                   {SUIT_META[revealPopup.suit].symbol}
                 </span>
                 <span>{SUIT_META[revealPopup.suit].label} Trump Revealed</span>
@@ -1160,7 +1160,7 @@ export function TwentyNineTable({
       </div>
 
       {/* Unobtrusive Quick Emoji Reaction Bar (raised above 94px hand on mobile so it never covers cards) */}
-      <div className="fixed right-2.5 bottom-[112px] z-30 flex flex-col items-end gap-2 sm:right-4 sm:bottom-4">
+      <div className="fixed right-2.5 bottom-[122px] z-30 flex flex-col items-end gap-2 sm:right-4 sm:bottom-4">
         {reactionsOpen && (
           <div
             role="menu"

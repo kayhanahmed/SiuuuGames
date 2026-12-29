@@ -289,7 +289,7 @@
 .table-stage {
   position: relative;
   width: 100%;
-  height: clamp(410px, calc(100svh - 266px), 576px);
+  height: clamp(384px, calc(100svh - 298px), 546px);
   padding: 9px;
   border-radius: 96px;
   /* sculpted padded espresso / mahogany leather rail with 3D rim depth */
@@ -390,17 +390,17 @@
   }
 }
 
-/* Opponent fan card dimensions: large, tactile & clear on both mobile and desktop */
+/* Opponent fan card dimensions: large, tactile & balanced against own hand on mobile & desktop */
 .fan {
-  --cw: 40px;
-  --ch: 56px;
-  --fan-step: 0.2;
+  --cw: 44px;
+  --ch: 62px;
+  --fan-step: 0.18;
 }
 
 @media (min-width: 640px) {
   .fan {
-    --cw: 62px;
-    --ch: 88px;
+    --cw: 72px;
+    --ch: 102px;
     --fan-step: 0.25;
   }
 }
