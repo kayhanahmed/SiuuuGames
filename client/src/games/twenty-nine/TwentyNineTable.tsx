@@ -658,13 +658,13 @@ export function TwentyNineTable({
   const handCount = sortedHand.length;
   const mobileHandMlExpr =
     handCount >= 8
-      ? 'clamp(-27px, calc((100vw - 96px) / 7 - 64px), -18px)'
+      ? 'clamp(-32px, calc((100vw - 96px) / 7 - 70px), -20px)'
       : handCount === 7
-        ? 'clamp(-22px, calc((100vw - 96px) / 6 - 64px), -15px)'
+        ? 'clamp(-26px, calc((100vw - 96px) / 6 - 70px), -16px)'
         : handCount === 6
-          ? '-16px'
+          ? '-18px'
           : handCount === 5
-            ? '-13px'
+            ? '-14px'
             : '-10px';
 
   return (

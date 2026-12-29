@@ -390,18 +390,18 @@
   }
 }
 
-/* Opponent fan card dimensions: richer & clearly visible on mobile, large on desktop */
+/* Opponent fan card dimensions: large, tactile & clear on both mobile and desktop */
 .fan {
-  --cw: 34px;
-  --ch: 48px;
-  --fan-step: 0.21;
+  --cw: 40px;
+  --ch: 56px;
+  --fan-step: 0.2;
 }
 
 @media (min-width: 640px) {
   .fan {
-    --cw: 54px;
-    --ch: 78px;
-    --fan-step: 0.27;
+    --cw: 62px;
+    --ch: 88px;
+    --fan-step: 0.25;
   }
 }
 
