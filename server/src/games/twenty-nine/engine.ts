@@ -991,7 +991,9 @@ export function applyAction(
       const ledSuit = state.currentTrick[0].card.suit;
       const activeTrump =
         state.singleHandSeat === null && state.trumpRevealed ? state.hiddenTrumpSuit : null;
-      const winnerPlay = determineTrickWinner(state.currentTrick, activeTrump, state.isReverse);
+      const activeReverse =
+        state.singleHandSeat === null && state.trumpRevealed && state.isReverse;
+      const winnerPlay = determineTrickWinner(state.currentTrick, activeTrump, activeReverse);
       const winnerTeam = state.players[winnerPlay.seat].team;
 
       let trickPoints = 0;

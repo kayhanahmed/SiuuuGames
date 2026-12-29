@@ -912,6 +912,57 @@ describe('TRUMP_SELECT modes (SUIT/7th + Reverse & JOKER) and strict PRE_PLAY_CA
     ).toBe(29);
   });
 
+  it('uses normal ranking before trump reveal even when Reverse is selected, then switches to Reverse after reveal', () => {
+    // Construct a deck where all 4 players hold clubs on Trick 1 (no reveal) and hearts/spades allow reveal on Trick 2
+    const deck = [
+      // Deal 1 (4 cards each):
+      // Seat 0: Js, Jc, Ah, Kh
+      c('J', 'spades'), c('J', 'clubs'), c('A', 'hearts'), c('K', 'hearts'),
+      // Seat 1: 7c, 9s, 8h, 7h
+      c('7', 'clubs'), c('9', 'spades'), c('8', 'hearts'), c('7', 'hearts'),
+      // Seat 2: 8c, As, Jh, 9h
+      c('8', 'clubs'), c('A', 'spades'), c('J', 'hearts'), c('9', 'hearts'),
+      // Seat 3: 9c, Kd, Qd, 10d  (void in hearts and spades!)
+      c('9', 'clubs'), c('K', 'diamonds'), c('Q', 'diamonds'), c('10', 'diamonds'),
+      // Deal 2 (4 cards each):
+      // Seat 0
+      c('10', 'spades'), c('Q', 'spades'), c('8', 'spades'), c('7', 'spades'),
+      // Seat 1
+      c('10', 'hearts'), c('Q', 'hearts'), c('A', 'clubs'), c('10', 'clubs'),
+      // Seat 2
+      c('K', 'clubs'), c('Q', 'clubs'), c('A', 'diamonds'), c('K', 'spades'),
+      // Seat 3
+      c('J', 'diamonds'), c('9', 'diamonds'), c('8', 'diamonds'), c('7', 'diamonds'),
+    ];
+
+    // Dealer 0 => Seat 1 leads Trick 1; Bidder Seat 2 picks spades + Reverse
+    let s = act(bidToTrumpSelect(2, 18, deck, 0), 2, {
+      type: 'SELECT_TRUMP',
+      suit: 'spades',
+      reverse: true,
+    });
+    s = readyAll(s);
+
+    // Trick 1 (trump NOT revealed): normal ranking applies, so Jc (Seat 0) beats 7c (Seat 1)!
+    s = act(s, 1, { type: 'PLAY_CARD', card: c('7', 'clubs') });
+    s = act(s, 2, { type: 'PLAY_CARD', card: c('8', 'clubs') });
+    s = act(s, 3, { type: 'PLAY_CARD', card: c('9', 'clubs') });
+    s = act(s, 0, { type: 'PLAY_CARD', card: c('J', 'clubs') });
+    expect(s.trumpRevealed).toBe(false);
+    expect(s.completedTricks[0].winnerSeat).toBe(0); // Normal rule: Jc beats 9c, 8c, 7c
+
+    // Trick 2: Seat 0 leads hearts; Seat 3 is void in hearts and reveals trump -> Reverse activates!
+    s = act(s, 0, { type: 'PLAY_CARD', card: c('A', 'hearts') });
+    s = act(s, 1, { type: 'PLAY_CARD', card: c('7', 'hearts') });
+    s = act(s, 2, { type: 'PLAY_CARD', card: c('J', 'hearts') });
+    expect(twentyNinePlugin.getPlayerView(s, 'p3').canRevealTrump).toBe(true);
+    s = act(s, 3, { type: 'REVEAL_TRUMP' });
+    // Seat 3 has no spades, discards 7d
+    s = act(s, 3, { type: 'PLAY_CARD', card: c('7', 'diamonds') });
+    expect(s.trumpRevealed).toBe(true);
+    expect(s.completedTricks[1].winnerSeat).toBe(1); // Reverse rule now active: 7h beats Jh & Ah!
+  });
+
   it('handles SELECT_JOKER: no trump, normal ranking (J beats K), off-suit cannot cut', () => {
     let s = act(bidToTrumpSelect(2, 21), 2, { type: 'SELECT_JOKER' });
     expect(s.phase).toBe('PRE_PLAY_CALLS');
