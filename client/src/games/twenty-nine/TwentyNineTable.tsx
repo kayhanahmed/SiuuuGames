@@ -857,34 +857,32 @@ export function TwentyNineTable({
 
       <ScoreHud view={view} />
 
-      {/* Table Stage — on mobile (< sm) "We | Trump | They" sits cleanly above the oval;
-          on sm+ the exact same DOM node sits inlaid inside the top-left of .table-felt */}
+      {/* Table Stage — full-height oval with bare We / Trump / They cards resting directly on the felt */}
       <div className="relative flex flex-1 flex-col items-center justify-center px-0.5 sm:px-3">
         <div className="table-board-wrap">
-          <div className="felt-chaka-tray z-20 flex items-start gap-2.5 rounded-2xl px-3.5 py-1 sm:absolute sm:top-[14%] sm:left-[13%] sm:origin-top-left sm:scale-[0.84] sm:gap-2 sm:px-2.5 sm:py-1.5 lg:top-[14.5%] lg:left-[12.5%] lg:scale-100">
-            <ScoreCard
-              label="We"
-              team={weTeam}
-              score={view.matchScores[weTeam]}
-              slideDirection="left"
-              highlight
-            />
-            <div className="mt-3.5 h-9 w-px bg-[#d4af37]/25 sm:mt-5 sm:h-14" aria-hidden="true" />
-            <TrumpCardSlot view={view} />
-            <div className="mt-3.5 h-9 w-px bg-[#d4af37]/25 sm:mt-5 sm:h-14" aria-hidden="true" />
-            <ScoreCard
-              label="They"
-              team={theyTeam}
-              score={view.matchScores[theyTeam]}
-              slideDirection="right"
-            />
-          </div>
-
           <div className="table-stage">
             <div className="table-trim">
               <div className="table-felt">
+                {/* Bare Chaka point cards & Trump card lying directly on the emerald felt (no box) */}
+                <div className="absolute top-[25%] left-1/2 z-20 flex -translate-x-1/2 items-start gap-5 sm:top-[11%] sm:left-[12%] sm:translate-x-0 sm:gap-4 lg:top-[12%] lg:left-[11.5%]">
+                  <ScoreCard
+                    label="We"
+                    team={weTeam}
+                    score={view.matchScores[weTeam]}
+                    slideDirection="left"
+                    highlight
+                  />
+                  <TrumpCardSlot view={view} />
+                  <ScoreCard
+                    label="They"
+                    team={theyTeam}
+                    score={view.matchScores[theyTeam]}
+                    slideDirection="right"
+                  />
+                </div>
+
                 {/* Top player (partner) — inline controls so fan hugs right below nameplate */}
-                <div className="absolute top-[3%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 sm:gap-1.5">
+                <div className="absolute top-[2%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 sm:top-[3%] sm:gap-1.5">
                   {topInfo && (
                     <>
                       <Plaque
@@ -905,8 +903,8 @@ export function TwentyNineTable({
                   )}
                 </div>
 
-                {/* Left opponent — centered at 50% matching center trick */}
-                <div className="absolute top-1/2 left-[2%] z-10 flex -translate-y-1/2 flex-col items-center gap-1 sm:left-[2.5%] sm:gap-1.5">
+                {/* Left opponent — aligned with center trick play area */}
+                <div className="absolute top-[64%] left-[1.5%] z-10 flex -translate-y-1/2 flex-col items-center gap-1 sm:top-1/2 sm:left-[2.5%] sm:gap-1.5">
                   {leftInfo && (
                     <>
                       <Plaque
@@ -928,8 +926,8 @@ export function TwentyNineTable({
                   )}
                 </div>
 
-                {/* Right opponent — centered at 50% matching center trick */}
-                <div className="absolute top-1/2 right-[2%] z-10 flex -translate-y-1/2 flex-col items-center gap-1 sm:right-[2.5%] sm:gap-1.5">
+                {/* Right opponent — aligned with center trick play area */}
+                <div className="absolute top-[64%] right-[1.5%] z-10 flex -translate-y-1/2 flex-col items-center gap-1 sm:top-1/2 sm:right-[2.5%] sm:gap-1.5">
                   {rightInfo && (
                     <>
                       <Plaque
@@ -952,7 +950,7 @@ export function TwentyNineTable({
                 </div>
 
                 {/* Self plaque on the bottom rail */}
-                <div className="absolute bottom-[3%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1">
+                <div className="absolute bottom-[2%] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 sm:bottom-[3%]">
                   {isMyTurn && isTurnPhase && (
                     <span
                       className={`rounded-full border border-[#d4af37]/60 bg-[#d4af37]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#f3e3a1] ${
@@ -1011,9 +1009,9 @@ export function TwentyNineTable({
                   </div>
                 )}
 
-                {/* Strictly centered trick play area (top-1/2 on all viewports) + sweeping animation layer */}
+                {/* Center trick play area + sweeping animation layer */}
                 {showTrickArea && (
-                  <div className="pointer-events-none absolute top-1/2 left-1/2 z-20 h-[156px] w-[156px] -translate-x-1/2 -translate-y-1/2 sm:h-[210px] sm:w-[220px]">
+                  <div className="pointer-events-none absolute top-[64%] left-1/2 z-20 h-[168px] w-[168px] -translate-x-1/2 -translate-y-1/2 sm:top-1/2 sm:h-[210px] sm:w-[220px]">
                     {/* Completed trick sweeping toward the winning player's seat */}
                     {sweepingTrick && (
                       <div

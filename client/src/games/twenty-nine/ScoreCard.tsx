@@ -20,7 +20,7 @@ const SIX_PIPS: Array<[number, number]> = [
   [72, 78],
 ];
 
-const CARD_BOX = 'h-[36px] w-[27px] sm:h-[60px] sm:w-[44px]';
+const CARD_BOX = 'h-[50px] w-[36px] sm:h-[64px] sm:w-[46px]';
 
 /**
  * Authentic 29 two-card "Chaka" match score tracker (Red 6♦ + Black 6♠) on the table felt:
@@ -84,11 +84,11 @@ export function ScoreCard({
       className="flex flex-col items-center gap-0.5 select-none sm:gap-1"
       aria-label={`${label} (Team ${team}) match score ${scoreText}`}
     >
-      <span className="text-[8px] font-extrabold tracking-[0.16em] text-[#f3e3a1] uppercase sm:text-[10px]">
+      <span className="text-[9px] font-extrabold tracking-[0.16em] text-[#f3e3a1]/90 uppercase drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] sm:text-[10px]">
         {label}
       </span>
 
-      <div className="relative rounded-lg border border-[#d4af37]/50 bg-black/35 px-1 pt-1 pb-0.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.65)] sm:rounded-xl sm:px-2 sm:pt-2 sm:pb-1.5">
+      <div className="relative py-0.5 drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]">
         <div className={`relative ${CARD_BOX}`}>
           {isZero ? (
             <>
@@ -118,10 +118,10 @@ export function ScoreCard({
 
               {/* Closed ornate cover card sliding over the pip area (0 center pips exposed) */}
               <CardBack
-                className={`!absolute inset-x-0 top-[9px] bottom-0 z-10 rounded-[4px] shadow-[0_-2px_6px_rgba(0,0,0,0.5)] sm:top-[13px] sm:rounded-md ${ring}`}
+                className={`!absolute inset-x-0 top-[11px] bottom-0 z-10 rounded-[5px] shadow-[0_-2px_6px_rgba(0,0,0,0.5)] sm:top-[13px] sm:rounded-md ${ring}`}
               >
-                <div className="flex h-4 w-4 items-center justify-center rounded-full border border-[#f3e3a1]/90 bg-gradient-to-b from-[#f3e3a1] to-[#b8912c] shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:h-5 sm:w-5">
-                  <span className="font-mono text-[9px] leading-none font-black text-[#1a1405] sm:text-[11px]">
+                <div className="flex h-4.5 w-4.5 items-center justify-center rounded-full border border-[#f3e3a1]/90 bg-gradient-to-b from-[#f3e3a1] to-[#b8912c] shadow-[0_2px_6px_rgba(0,0,0,0.65)] sm:h-5 sm:w-5">
+                  <span className="font-mono text-[10px] leading-none font-black text-[#1a1405] sm:text-[11px]">
                     0
                   </span>
                 </div>
@@ -141,19 +141,19 @@ export function ScoreCard({
                 className={`card-face absolute inset-0 z-10 overflow-hidden rounded-[4px] sm:rounded-md ${ring}`}
               >
                 <span
-                  className={`absolute top-[1.5px] left-[2.5px] text-[6.5px] leading-none font-extrabold sm:top-[2px] sm:left-[3px] sm:text-[8.5px] ${pipColor}`}
+                  className={`absolute top-[2px] left-[3px] text-[7.5px] leading-none font-extrabold sm:top-[2px] sm:left-[3px] sm:text-[9px] ${pipColor}`}
                 >
                   6
                 </span>
                 <span
-                  className={`absolute right-[2.5px] bottom-[1.5px] rotate-180 text-[6.5px] leading-none font-extrabold sm:right-[3px] sm:bottom-[2px] sm:text-[8.5px] ${pipColor}`}
+                  className={`absolute right-[3px] bottom-[2px] rotate-180 text-[7.5px] leading-none font-extrabold sm:right-[3px] sm:bottom-[2px] sm:text-[9px] ${pipColor}`}
                 >
                   6
                 </span>
                 {SIX_PIPS.map(([x, y], i) => (
                   <span
                     key={i}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 text-[9.5px] leading-none sm:text-[14px] ${pipColor}`}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 text-[12px] leading-none sm:text-[14px] ${pipColor}`}
                     style={{ left: `${x}%`, top: `${y}%` }}
                   >
                     {pipSymbol}

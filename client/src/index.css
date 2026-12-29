@@ -289,7 +289,7 @@
 .table-stage {
   position: relative;
   width: 100%;
-  height: clamp(384px, calc(100svh - 298px), 546px);
+  height: clamp(466px, calc(100svh - 214px), 630px);
   padding: 9px;
   border-radius: 96px;
   /* sculpted padded espresso / mahogany leather rail with 3D rim depth */
@@ -392,15 +392,15 @@
 
 /* Opponent fan card dimensions: bold, tactile & clear on both mobile and desktop */
 .fan {
-  --cw: 52px;
-  --ch: 72px;
-  --fan-step: 0.165;
+  --cw: 56px;
+  --ch: 78px;
+  --fan-step: 0.16;
 }
 
 @media (min-width: 640px) {
   .fan {
-    --cw: 74px;
-    --ch: 104px;
+    --cw: 78px;
+    --ch: 110px;
     --fan-step: 0.24;
   }
 }
@@ -414,19 +414,19 @@
 }
 
 .trick-slot-top {
-  transform: translate(-50%, calc(-50% - 34px));
+  transform: translate(-50%, calc(-50% - 32px));
 }
 
 .trick-slot-bottom {
-  transform: translate(-50%, calc(-50% + 34px));
+  transform: translate(-50%, calc(-50% + 32px));
 }
 
 .trick-slot-left {
-  transform: translate(calc(-50% - 38px), -50%);
+  transform: translate(calc(-50% - 36px), -50%);
 }
 
 .trick-slot-right {
-  transform: translate(calc(-50% + 38px), -50%);
+  transform: translate(calc(-50% + 36px), -50%);
 }
 
 @media (min-width: 640px) {
