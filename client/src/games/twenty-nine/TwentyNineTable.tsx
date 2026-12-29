@@ -583,7 +583,7 @@ export function TwentyNineTable({
   const getReconnectingSec = (playerId: string): number | null => {
     const rp = roomPlayerById(playerId);
     if (!rp || rp.connected || rp.botControlled || !rp.disconnectedAt) return null;
-    const graceMs = room.botTakeoverGraceMs ?? 25_000;
+    const graceMs = room.botTakeoverGraceMs ?? 45_000;
     return Math.max(0, Math.ceil((graceMs - (graceTickNow - rp.disconnectedAt)) / 1000));
   };
 

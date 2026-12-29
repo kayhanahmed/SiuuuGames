@@ -171,97 +171,78 @@ function playTone(
   osc.stop(now + opts.duration + 0.02);
 }
 
-/** Realistic layered playing-card flick + crisp felt-table slap */
+/** Soft, velvety playing-card glide + gentle plush felt-table tap */
 export function playCard(): void {
   const ctx = ensureUnlockedContext();
   if (!ctx) return;
 
   const now = ctx.currentTime;
   const buf = getNoiseBuffer(ctx);
-  const v = 0.93 + Math.random() * 0.14; // organic pitch/timbre micro-variation
-  const slapTime = now + 0.022 + Math.random() * 0.008;
+  const v = 0.95 + Math.random() * 0.1; // subtle organic variation
+  const tapTime = now + 0.026 + Math.random() * 0.006;
 
-  // 1. Cardstock air-whoosh / slide off fingers
+  // 1. Soft warm cardstock glide (heavily smoothed, zero harsh hiss)
   const slideSrc = ctx.createBufferSource();
   slideSrc.buffer = buf;
-  const slideHp = ctx.createBiquadFilter();
-  slideHp.type = 'highpass';
-  slideHp.frequency.setValueAtTime(1100, now);
+  const slideLp = ctx.createBiquadFilter();
+  slideLp.type = 'lowpass';
+  slideLp.frequency.setValueAtTime(1600, now);
   const slideBp = ctx.createBiquadFilter();
   slideBp.type = 'bandpass';
-  slideBp.frequency.setValueAtTime(3400 * v, now);
-  slideBp.frequency.exponentialRampToValueAtTime(1250 * v, now + 0.055);
-  slideBp.Q.value = 1.1;
+  slideBp.frequency.setValueAtTime(980 * v, now);
+  slideBp.frequency.exponentialRampToValueAtTime(520 * v, now + 0.068);
+  slideBp.Q.value = 0.85;
   const slideGain = ctx.createGain();
   slideGain.gain.setValueAtTime(0.0001, now);
-  slideGain.gain.linearRampToValueAtTime(0.14, now + 0.012);
-  slideGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.062);
+  slideGain.gain.linearRampToValueAtTime(0.045, now + 0.018);
+  slideGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.072);
 
-  slideSrc.connect(slideHp);
-  slideHp.connect(slideBp);
+  slideSrc.connect(slideLp);
+  slideLp.connect(slideBp);
   slideBp.connect(slideGain);
   slideGain.connect(ctx.destination);
-  slideSrc.start(now, Math.random() * 0.25, 0.075);
+  slideSrc.start(now, Math.random() * 0.25, 0.085);
 
-  // 2. Crisp cardstock snap on impact
-  const snapSrc = ctx.createBufferSource();
-  snapSrc.buffer = buf;
-  const snapHp = ctx.createBiquadFilter();
-  snapHp.type = 'highpass';
-  snapHp.frequency.setValueAtTime(1600, slapTime);
-  const snapBp = ctx.createBiquadFilter();
-  snapBp.type = 'bandpass';
-  snapBp.frequency.setValueAtTime(2900 * v, slapTime);
-  snapBp.frequency.exponentialRampToValueAtTime(1300 * v, slapTime + 0.028);
-  snapBp.Q.value = 1.6;
-  const snapGain = ctx.createGain();
-  snapGain.gain.setValueAtTime(0.0001, slapTime);
-  snapGain.gain.linearRampToValueAtTime(0.26, slapTime + 0.0018);
-  snapGain.gain.exponentialRampToValueAtTime(0.0001, slapTime + 0.032);
+  // 2. Whisper-soft muted paper touch on felt
+  const touchSrc = ctx.createBufferSource();
+  touchSrc.buffer = buf;
+  const touchLp = ctx.createBiquadFilter();
+  touchLp.type = 'lowpass';
+  touchLp.frequency.setValueAtTime(1500, tapTime);
+  const touchBp = ctx.createBiquadFilter();
+  touchBp.type = 'bandpass';
+  touchBp.frequency.setValueAtTime(1150 * v, tapTime);
+  touchBp.frequency.exponentialRampToValueAtTime(640 * v, tapTime + 0.032);
+  touchBp.Q.value = 1.0;
+  const touchGain = ctx.createGain();
+  touchGain.gain.setValueAtTime(0.0001, tapTime);
+  touchGain.gain.linearRampToValueAtTime(0.055, tapTime + 0.005);
+  touchGain.gain.exponentialRampToValueAtTime(0.0001, tapTime + 0.038);
 
-  snapSrc.connect(snapHp);
-  snapHp.connect(snapBp);
-  snapBp.connect(snapGain);
-  snapGain.connect(ctx.destination);
-  snapSrc.start(slapTime, Math.random() * 0.25, 0.045);
+  touchSrc.connect(touchLp);
+  touchLp.connect(touchBp);
+  touchBp.connect(touchGain);
+  touchGain.connect(ctx.destination);
+  touchSrc.start(tapTime, Math.random() * 0.25, 0.05);
 
-  // 3. Warm damped felt-table thump
-  const thumpTime = slapTime + 0.001;
+  // 3. Gentle cushioned felt-table thump
   const osc = ctx.createOscillator();
   osc.type = 'sine';
-  osc.frequency.setValueAtTime(160 * v, thumpTime);
-  osc.frequency.exponentialRampToValueAtTime(56 * v, thumpTime + 0.045);
+  osc.frequency.setValueAtTime(135 * v, tapTime);
+  osc.frequency.exponentialRampToValueAtTime(60 * v, tapTime + 0.055);
   const thumpLp = ctx.createBiquadFilter();
   thumpLp.type = 'lowpass';
-  thumpLp.frequency.setValueAtTime(260, thumpTime);
+  thumpLp.frequency.setValueAtTime(210, tapTime);
   const thumpGain = ctx.createGain();
-  thumpGain.gain.setValueAtTime(0.0001, thumpTime);
-  thumpGain.gain.linearRampToValueAtTime(0.16, thumpTime + 0.003);
-  thumpGain.gain.exponentialRampToValueAtTime(0.0001, thumpTime + 0.048);
+  thumpGain.gain.setValueAtTime(0.0001, tapTime);
+  thumpGain.gain.linearRampToValueAtTime(0.075, tapTime + 0.008);
+  thumpGain.gain.exponentialRampToValueAtTime(0.0001, tapTime + 0.058);
 
   osc.connect(thumpLp);
   thumpLp.connect(thumpGain);
   thumpGain.connect(ctx.destination);
-  osc.start(thumpTime);
-  osc.stop(thumpTime + 0.06);
-
-  // 4. Soft card-settle rustle on baize
-  const settleTime = slapTime + 0.018;
-  const settleSrc = ctx.createBufferSource();
-  settleSrc.buffer = buf;
-  const settleBp = ctx.createBiquadFilter();
-  settleBp.type = 'bandpass';
-  settleBp.frequency.setValueAtTime(1500 * v, settleTime);
-  settleBp.Q.value = 0.9;
-  const settleGain = ctx.createGain();
-  settleGain.gain.setValueAtTime(0.0001, settleTime);
-  settleGain.gain.linearRampToValueAtTime(0.035, settleTime + 0.006);
-  settleGain.gain.exponentialRampToValueAtTime(0.0001, settleTime + 0.036);
-
-  settleSrc.connect(settleBp);
-  settleBp.connect(settleGain);
-  settleGain.connect(ctx.destination);
-  settleSrc.start(settleTime, Math.random() * 0.25, 0.05);
+  osc.start(tapTime);
+  osc.stop(tapTime + 0.07);
 }
 
 /** Clean wooden / casino-chip tap */
